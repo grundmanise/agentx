@@ -1,4 +1,5 @@
 import { AgentsIcon } from "#/components/icons/agents.tsx";
+import { EvalsIcon } from "#/components/icons/evals.tsx";
 import type { IconComponent } from "#/components/icons/icon-props.ts";
 import { PluginsIcon } from "#/components/icons/plugins.tsx";
 import { ServersIcon } from "#/components/icons/servers.tsx";
@@ -31,7 +32,10 @@ export interface Screen {
  */
 export const SOURCES_PATH = "/sources";
 
-/** Sidebar order: Skills with Sources under it, Agents, MCPs, Plugins, and Settings at the bottom. */
+/** The Evals screen, nested under Skills in the sidebar, with a path outside /skills as Sources has. */
+export const EVALS_PATH = "/evals";
+
+/** Sidebar order: Skills with Sources and Evals under it, Agents, MCPs, Plugins, and Settings at the bottom. */
 export const screens: Screen[] = [
   {
     children: [
@@ -41,6 +45,7 @@ export const screens: Screen[] = [
         path: SOURCES_PATH,
         track: "sources",
       },
+      { icon: EvalsIcon, label: "Evals", path: EVALS_PATH, track: "evals" },
     ],
     icon: SkillsIcon,
     label: "Skills",
@@ -77,5 +82,6 @@ export const titles: Record<string, string> = {
   "/servers": "MCPs",
   "/settings": "Settings",
   "/skills": "Skills",
+  [EVALS_PATH]: "Evals",
   [SOURCES_PATH]: "Sources",
 };

@@ -217,6 +217,9 @@
   --color-progress-fill: var(--color-text-muted);
   --color-progress-done: var(--color-tone-primary-fg);
   --color-progress-failed: var(--color-tone-danger-fg);
+  --color-slider-track: var(--gray-800);
+  --color-slider-fill: var(--color-accent-primary);
+  --color-slider-thumb: var(--gray-50);
   --color-checkbox-ring: var(--gray-700);
   --color-checkbox-checked-bg: var(--color-accent-primary);
   --color-checkbox-check: var(--color-on-accent);
@@ -402,6 +405,13 @@
   --color-diff-progress-done: var(--color-accent-primary);
   --color-diff-progress-pending: var(--gray-850);
 
+  /* Evals: the graph of the Runs popover, a bar of cost per number of runs under the confidence. */
+  --color-eval-graph-line: var(--color-accent-primary);
+  --color-eval-graph-rest: var(--gray-600);
+  --color-eval-graph-dot-ring: var(--color-overlay-bg);
+  --color-eval-graph-bar: var(--gray-870);
+  --color-eval-graph-bar-on: var(--gray-600);
+
   /* Timeline */
   --color-timeline-connector: var(--gray-800);
   --color-timeline-meta: var(--gray-300);
@@ -525,6 +535,8 @@
   --radius-logo: 50%;
   --radius-logo-toggle: 9999px;
   --radius-progress: 9999px;
+  --radius-slider: 9999px;
+  --radius-slider-thumb: 50%;
   --radius-agent-picker-row: 10px;
   --radius-add-skill-row: 10px;
   --radius-update-skills-row: 10px;
@@ -806,6 +818,7 @@
   --width-add-skill-search: 224px;
   --max-height-update-skills-list: 400px;
   --max-height-set-picker-list: 272px;
+  --max-height-eval-skills: 320px;
   --max-height-set-choices: 112px;
   --width-filter-tags: 264px;
   --max-height-filter-tags: 112px;
@@ -868,6 +881,11 @@
   --padding-settings-row: 16px;
   --gap-settings-row: 12px;
   --width-settings-control: 224px;
+
+  /* Evals */
+  --max-width-eval-form: 720px;
+  --width-eval-side: 150px;
+  --height-eval-graph: 96px;
 }
 
 /* 5. Type roles (DESIGN.md §3): the only way to set a face, size, weight, line height and

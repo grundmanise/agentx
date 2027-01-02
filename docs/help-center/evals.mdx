@@ -1,0 +1,43 @@
+---
+title: "Evals in the app"
+description: "Run a prompt with and without a skill in the desktop app, and see how much the skill changes the score."
+---
+
+An eval runs the same prompt with a skill and without it, on an agent you already use. It scores every answer, so you can see whether the skill helps.
+
+## Run an eval
+
+1. In the sidebar, open **Skills**, then **Evals** under it, and select **New eval**.
+2. Pick a **Skill**. It can be on your machine, or in one of your [sources](/sources) and not installed.
+3. Type a **Prompt**: a task the skill should help with.
+4. Under **Checks**, type what a good answer has, one per line. Leave it empty to have the agent write the checks.
+5. Pick the **Agent**, **Model** and **Effort**.
+6. Open **Runs** and drag the slider. More runs give more confidence, and take more time and money.
+7. To run the prompt on your own files, pick a **Folder**. The agent works on copies of it, so your files stay as they are.
+8. Select **Run eval**.
+
+The eval uses the account the agent is signed in to. You can open other screens while it runs. To end it early, select **Stop**.
+
+Evals run on Claude Code and Codex. Install the agent's command line tool first.
+
+## Read the result
+
+| Figure | Meaning |
+| --- | --- |
+| **With skill**, **Without skill** | The share of checks the answers passed, from 0 to 100. |
+| **Difference** | The points the skill adds. It is green or red from 80% confidence. |
+| **Confidence** | How likely the skill is to really change the score this way. 50% is a coin toss. |
+
+Under the figures:
+
+- **Checks passed** shows how many runs passed each check.
+- **Each run** shows how often the agent used the skill, and the average time, tokens and cost of a run.
+- **Answers** shows the answers side by side, with the files they changed and why each check passed or failed.
+
+If the agent never used the skill, make the skill's description say when to use it.
+
+## Run it again
+
+Open the eval and select **Run again**. The form opens with the same skill and prompt, and the checks you wrote. Checks the agent wrote are written again. Change what you want and select **Run eval**.
+
+To delete an eval, open it and select **Remove**.

@@ -12,7 +12,7 @@ import { DropSkills } from "#/app/drop-skills.tsx";
 import { useHistoryKeys } from "#/app/history-buttons.tsx";
 import { KeptScreens, screenOf } from "#/app/kept-screens.tsx";
 import { LaunchProgress } from "#/app/launch-progress.tsx";
-import { SOURCES_PATH, titles } from "#/app/screens.ts";
+import { EVALS_PATH, SOURCES_PATH, titles } from "#/app/screens.ts";
 import { Sidebar } from "#/app/sidebar.tsx";
 import { StaleBar } from "#/app/stale-bar.tsx";
 import { StartupLayer } from "#/app/startup-layer.tsx";
@@ -24,6 +24,7 @@ import { navigateTo, setNavigate } from "#/lib/navigate.ts";
 import { viewScreen } from "#/lib/telemetry.ts";
 import { cn } from "#/lib/utils.ts";
 import { AgentsScreen } from "#/screens/agents/agents-screen.tsx";
+import { EvalsScreen } from "#/screens/evals/evals-screen.tsx";
 import { PlaceholderScreen } from "#/screens/placeholder.tsx";
 import { PluginsScreen } from "#/screens/plugins/plugins-screen.tsx";
 import { ServersScreen } from "#/screens/servers/servers-screen.tsx";
@@ -41,6 +42,7 @@ const built: Record<string, ReactElement> = {
   "/servers": <ServersScreen />,
   "/settings": <SettingsScreen />,
   "/skills": <SkillsScreen />,
+  [EVALS_PATH]: <EvalsScreen />,
   [SOURCES_PATH]: <SourcesScreen />,
 };
 

@@ -33,6 +33,11 @@ SKILLS
   set remove <set> <skill>...        Remove skills from a set
   set disable <set>                  Take a set's skills out of every agent
   set enable <set>                   Put a disabled set's skills back
+  eval run <skill>                   Run a prompt with and without a skill
+  eval list                          List the evals, the newest first
+  eval show <id>                     Show an eval with the answers of its runs
+  eval remove <id>                   Remove an eval
+  eval agents                        List the agents an eval can run, with their models
 
 UPDATES AND PUBLISHING
   skill check-updates                Look for upstream updates

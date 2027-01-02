@@ -34,6 +34,8 @@ export type SetColor =
   | "blue"
   | "violet"
   | "pink";
+export type EvalState = "running" | "grading" | "done" | "failed";
+export type EvalSideName = "with" | "without";
 export type PlacementMode = "symlink" | "copy" | "universal";
 export type PlacementKind = "symlink" | "copy" | "directory" | "universal";
 export type ConfigurationPlacement = "symlink" | "copy" | "universal";
@@ -273,6 +275,29 @@ export interface SetSkill {
   name: string;
 }
 
+export interface EvalModel {
+  id: string;
+  label: string;
+  efforts: string[];
+}
+
+export interface EvalCheck {
+  text: string;
+  given: boolean;
+}
+
+export interface EvalSide {
+  score: number | null;
+  skill_used: number;
+  runs: EvalRun[];
+}
+
+export interface EvalUsage {
+  duration_ms: number;
+  tokens: number;
+  cost_usd: number | null;
+}
+
 export interface Inventory {
   instance_id: string;
   scan_counter: number;
@@ -352,6 +377,17 @@ export interface LibraryPlacement {
   path: string;
   mode: PlacementMode;
   kind: PlacementKind;
+}
+
+export interface EvalRun {
+  state: EvalState;
+  usage: EvalUsage;
+  skill_used: boolean;
+  score: number | null;
+  results: EvalResult[];
+  error?: string;
+  answer?: string;
+  diff?: string;
 }
 
 export interface InventorySettings {
@@ -446,6 +482,11 @@ export interface AgentOption {
   choices?: string[];
   default?: string | number | boolean;
   description?: string;
+}
+
+export interface EvalResult {
+  passed: boolean;
+  evidence: string;
 }
 
 export interface AgentFiles extends AgentFacts {
@@ -758,6 +799,56 @@ export interface SetEvent {
   disabled?: boolean;
 }
 
+export interface EvalAgentEvent {
+  type: "eval_agent";
+  schema_version: number;
+  agent: string;
+  reason?: string;
+  models: EvalModel[];
+}
+
+export interface EvalConfidenceEvent {
+  type: "eval_confidence";
+  schema_version: number;
+  with: number;
+  without: number;
+  confidence: number[];
+}
+
+export interface EvalEvent {
+  type: "eval";
+  schema_version: number;
+  id: string;
+  skill: string;
+  selector: string;
+  source?: string;
+  agent: string;
+  model: string;
+  model_used: string;
+  effort: string;
+  prompt: string;
+  folder: string;
+  runs: number;
+  started_at: string;
+  duration_ms: number;
+  checks: EvalCheck[];
+  with: EvalSide;
+  without: EvalSide;
+  confidence: number | null;
+  grading: EvalUsage;
+}
+
+export interface EvalRunEvent {
+  type: "eval_run";
+  schema_version: number;
+  id: string;
+  side: EvalSideName;
+  run: number;
+  state: EvalState;
+  duration_ms: number;
+  score: number | null;
+}
+
 export interface ErrorEvent {
   type: "error";
   schema_version: number;
@@ -873,6 +964,10 @@ export type CliEvent =
   | ImportSkillEvent
   | PublishEvent
   | SetEvent
+  | EvalAgentEvent
+  | EvalConfidenceEvent
+  | EvalEvent
+  | EvalRunEvent
   | ErrorEvent
   | ResultEvent
   | LogEvent

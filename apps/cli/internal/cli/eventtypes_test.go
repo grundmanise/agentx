@@ -55,6 +55,10 @@ var eventTypes = []struct {
 	{"import_skill", importSkillEvent{}},
 	{"publish", publishEvent{}},
 	{"set", setEvent{}},
+	{"eval_agent", evalAgentEvent{}},
+	{"eval_confidence", evalConfidenceEvent{}},
+	{"eval", evalEvent{}},
+	{"eval_run", evalRunEvent{}},
 	{"error", errorEvent{}},
 	{"result", resultEvent{}},
 	{"log", logEvent{}},
@@ -131,6 +135,12 @@ var valueLists = []valueList{
 	}},
 	{name: "SetColor", values: home.SetColors, fields: []fieldRef{
 		{scan.Set{}, "Color"}, {setEvent{}, "Color"},
+	}},
+	{name: "EvalState", values: []string{evalRunning, evalGrading, evalDone, evalFailed}, fields: []fieldRef{
+		{evalRun{}, "State"}, {evalRunEvent{}, "State"},
+	}},
+	{name: "EvalSideName", values: []string{evalWith, evalWithout}, fields: []fieldRef{
+		{evalRunEvent{}, "Side"},
 	}},
 	{name: "PlacementMode", values: []string{modeSymlink, modeCopy, modeUniversal}, fields: []fieldRef{
 		{scan.LibraryPlacement{}, "Mode"},

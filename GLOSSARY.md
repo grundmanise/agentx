@@ -294,6 +294,14 @@ _Avoid_: queue entry, outbox row
 A named, colored group of skills the user made, of any origin: a source, a plugin or the machine itself. A skill can be in several sets. Kept in `sets.json` in agentx home, by logical asset, and on this machine alone. A skill that leaves the machine keeps its place in its sets, and one that is renamed, forked in its place, imported, published or moved takes its place with it. Disabling a set takes its library skills out of every configuration, and enabling it puts each back where it was.
 _Avoid_: group, label, tag, collection, bundle, profile
 
+**Eval**:
+One prompt an agent of the machine answers several times with a skill and as many times without it, each answer graded on the same checks. Its result is the score of each side, their difference and how sure it is. Kept in `evals/` in agentx home.
+_Avoid_: benchmark, test, experiment
+
+**Check**:
+One statement an answer of an eval passes or fails, written by the user or by the agent from the prompt.
+_Avoid_: assertion, expectation, criterion
+
 **Account metadata**:
 A branch of the store holding archived flags and descriptions as small files keyed by logical asset, merged by git like everything else. Never a file inside a skill directory.
 _Avoid_: metadata file, manifest, frontmatter
