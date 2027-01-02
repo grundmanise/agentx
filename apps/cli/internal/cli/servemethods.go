@@ -132,9 +132,22 @@ type refreshResult struct {
 }
 
 // refresh is the method refresh, answered with its result once a scan that
-// began after the request has ended.
-func (m *serveMethods) refresh(ctx context.Context, _ rpc.Call) (any, *rpc.Error) {
-	counter, err := m.requests.Refresh(ctx)
+// began after the request has ended, or, with "only": "sets", once the
+// inventory holds the sets as they are now.
+func (m *serveMethods) refresh(ctx context.Context, c rpc.Call) (any, *rpc.Error) {
+	var p struct {
+		Only string `json:"only"`
+	}
+	if len(c.Params) > 0 {
+		if err := json.Unmarshal(c.Params, &p); err != nil || (p.Only != "" && p.Only != "sets") {
+			return nil, &rpc.Error{Code: rpc.CodeInvalidParams, Message: `refresh takes no params, or {"only": "sets"}`}
+		}
+	}
+	ask := m.requests.Refresh
+	if p.Only == "sets" {
+		ask = m.requests.RefreshSets
+	}
+	counter, err := ask(ctx)
 	switch {
 	case ctx.Err() != nil:
 		return nil, &rpc.Error{Code: rpc.CodeCancelled, Message: "the request was cancelled"}
