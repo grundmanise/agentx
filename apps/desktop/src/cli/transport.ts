@@ -120,6 +120,8 @@ export type ServeEvent =
 export interface RefreshRequest {
   type: "refresh";
   request_id: string;
+  /** What changed, when that is known: serve then reads that alone, not the whole machine. */
+  only?: "sets";
 }
 export interface SearchRequest {
   type: "search";
