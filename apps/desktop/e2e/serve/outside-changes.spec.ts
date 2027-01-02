@@ -172,9 +172,11 @@ for (const [what, keys] of [
     const hovered = main.locator(":is(a, button):hover");
 
     await row(page, "meeting-notes").hover();
-    await Promise.all(keys.map(async (key) => {
+    await Promise.all(
+      keys.map(async (key) => {
         await page.keyboard.down(key);
-      }));
+      })
+    );
     await page.mouse.down();
     await main.getByRole("link", { name: "MCPs" }).hover();
     await main.getByRole("link", { name: "Agents" }).hover();
