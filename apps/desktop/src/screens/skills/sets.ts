@@ -137,7 +137,8 @@ export const removeFromSet = async (name: string, rows: SkillRow[]) => {
   await change(name, rows, false);
 };
 
-const deletedText = (name: string) => `Deleted ${name}. Its skills stay.`;
+const deletedText = (name: string, disabled = false) =>
+  `Deleted ${name}. Its skills stay${disabled ? " disabled" : ""}.`;
 
 /** The name of the set a command's events say it made or changed. */
 const eventName = (events: CliEvent[]) =>
@@ -177,28 +178,49 @@ export const createSet = async (
   return exitCode === EXIT_CODES.ok ? (eventName(events) ?? typed) : undefined;
 };
 
-/** Deletes a set, with an Undo that makes it again with those of its skills on this machine. */
-export const deleteSet = async ({ color, name, skills }: SkillSet) => {
-  await agentx(["set", "delete", "--", name], {
+/**
+ * Takes a set's skills out of every agent, or puts them back where they were when it is disabled,
+ * with an Undo that does the opposite.
+ */
+export const switchSet = async (name: string, enable: boolean) => {
+  await agentx(["set", enable ? "enable" : "disable", "--", name], {
     action: undo(() => {
-      const here = new Set(
-        useAppStore.getState().inventory?.skills.map((s) => s.logical_id)
-      );
-      void agentx(
-        [
-          "set",
-          "create",
-          "--color",
-          color,
-          "--",
-          name,
-          ...skills.filter((id) => here.has(id)),
-        ],
-        { label: setLabel(name) }
-      );
+      void switchSet(name, !enable);
     }),
     label: setLabel(name),
-    success: deletedText(name),
+    success: `${enable ? "Enabled" : "Disabled"} ${name}`,
+  });
+};
+
+/** Deletes a set, with an Undo that makes it again with those of its skills on this machine. */
+export const deleteSet = async ({
+  color,
+  disabled,
+  name,
+  skills,
+}: SkillSet) => {
+  const restore = () => {
+    const here = new Set(
+      useAppStore.getState().inventory?.skills.map((s) => s.logical_id)
+    );
+    void agentx(
+      [
+        "set",
+        "create",
+        "--color",
+        color,
+        ...(disabled === true ? ["--disabled"] : []),
+        "--",
+        name,
+        ...skills.filter((id) => here.has(id)),
+      ],
+      { label: setLabel(name) }
+    );
+  };
+  await agentx(["set", "delete", "--", name], {
+    action: undo(restore),
+    label: setLabel(name),
+    success: deletedText(name, disabled),
   });
 };
 
