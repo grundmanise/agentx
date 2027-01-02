@@ -156,6 +156,54 @@ func TestSkillRemoveFromASharedPlace(t *testing.T) {
 		" with augment, so removing alpha from augment took it from adal too")
 }
 
+// TestSkillRemoveKeepsTheLibrarysOwnFolder: a folder the settings record
+// as Cortex Code's copy that has become the library's own, through a skills
+// directory that is a link to the library or a library entry that is a link
+// to the folder, is no copy. A removal from Cortex Code keeps it, edits
+// included, and a removal off the machine deletes only the library entry.
+func TestSkillRemoveKeepsTheLibrarysOwnFolder(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		what  string
+		join  func(t *testing.T, lib, place string) // makes the two one folder
+		stays bool                                  // the folder outlives the library entry
+	}{
+		{"a skills directory linked to the library", func(t *testing.T, lib, place string) {
+			remove(t, filepath.Dir(place))
+			link(t, filepath.Dir(lib), filepath.Dir(place))
+		}, false},
+		{"a library entry linked to the folder", func(t *testing.T, lib, place string) {
+			remove(t, lib)
+			link(t, place, lib)
+		}, true},
+	} {
+		t.Run(c.what, func(t *testing.T) {
+			t.Parallel()
+			h, s := placementHarness(t)
+			h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "cortex", "--copy")
+			lib := filepath.Join(h.library, "alpha")
+			place := filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha")
+			c.join(t, lib, place)
+			writeFile(t, filepath.Join(place, "notes.md"), "not published\n")
+			kept := "warning: " + place + " is the library's own folder of alpha and was kept; cortex still sees it\n"
+
+			out := h.mustRun("skill", "remove", "alpha", "--from", "cortex")
+			equal(t, "the edit", fileBody(t, filepath.Join(lib, "notes.md")), "not published\n")
+			equal(t, "the warning", out.stderr, kept)
+			contains(t, "the text", out.stdout, "removed alpha from cortex: 0 placements, 1 placement left in place")
+
+			out = h.mustRun("skill", "remove", "alpha")
+			nothingAt(t, "the library entry", lib)
+			if !c.stays {
+				equal(t, "the warning", out.stderr, "")
+				return
+			}
+			equal(t, "the edit", fileBody(t, filepath.Join(place, "notes.md")), "not published\n")
+			equal(t, "the warning", out.stderr, kept)
+		})
+	}
+}
+
 // TestSkillRemoveTakesTheSkillOffTheMachine removes every placement, the
 // library directory, the import branch, the candidate ref and the copy-mode
 // entries, in one mutation.

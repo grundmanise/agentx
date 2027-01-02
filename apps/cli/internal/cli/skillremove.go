@@ -745,7 +745,9 @@ type copyJudge struct {
 // names the library directory goes, a real directory this machine recorded
 // as a copy goes, and everything else stays where it is with a line saying
 // so. A path holding nothing is neither, and the step it returns carries
-// neither a state nor a reason. gone is every path the removal deletes, as
+// neither a state nor a reason, and so does a path the removal deletes
+// anyway, such as the library entry seen through a skills directory that is
+// a link to the library. gone is every path the removal deletes, as
 // removalDeletes finds them, which the line for a link it leaves turns on.
 func (inv *invocation) planRemoval(t placeTarget, name, libPath string, judge copyJudge, copies []string, gone map[string]bool) (removalStep, error) {
 	path := filepath.Join(t.dir, name)
@@ -784,7 +786,9 @@ func (inv *invocation) planRemoval(t placeTarget, name, libPath string, judge co
 				" was different from " + judge.against + "; removing it deleted those changes (" + path + ")")
 		}
 	default:
-		step.why = inv.whyKept(path, state, libPath, t.id, name, gone)
+		if !gone[canonicalPath(path)] {
+			step.why = inv.whyKept(path, state, libPath, t.id, name, gone)
+		}
 	}
 	return step, nil
 }
@@ -792,7 +796,8 @@ func (inv *invocation) planRemoval(t placeTarget, name, libPath string, judge co
 // agentxPlacement is the mode of the placement agentx made at path for the
 // configuration t, and "" when what is there is not agentx's: a symlink that
 // names the library directory, dangling or not, or a real directory the
-// settings record as t's copy. It is the whole rule of what a removal may
+// settings record as t's copy. The library's own directory is never a copy,
+// whatever the settings record, see isLibraryDirectory. It is the whole rule of what a removal may
 // delete, kept in one place so that the hint of a refused removal names
 // every client that sees the skill through a path the removal it suggests
 // would actually delete, whoever's skills directory that path is in.
@@ -800,7 +805,7 @@ func agentxPlacement(t placeTarget, path, state, libPath string, copies []string
 	switch {
 	case sameTarget(path, libPath):
 		return modeSymlink
-	case home.IsDir(state) && containsString(copies, t.id):
+	case home.IsDir(state) && containsString(copies, t.id) && !isLibraryDirectory(path, libPath):
 		return modeCopy
 	}
 	return ""
@@ -829,6 +834,8 @@ func (inv *invocation) whyKept(path, state, libPath, id, name string, gone map[s
 		return path + " points at " + target + ", not at " + libPath + left + "it no longer leads to " + name
 	case isLink:
 		return path + " points at " + target + ", not at " + libPath + left + id + " still sees it"
+	case isLibraryDirectory(path, libPath):
+		return path + " is the library's own folder of " + name + left + id + " still sees it"
 	case home.IsDir(state):
 		return path + " is a directory agentx did not place there" + left + id + " still sees it"
 	}
