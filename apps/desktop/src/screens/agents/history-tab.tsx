@@ -280,7 +280,7 @@ const ChangeRow = ({
     </span>
   );
   return (
-    <li className="group/row grid-cols-agent-change type-secondary hover:bg-table-row-hover grid min-h-12 items-center gap-x-5 gap-y-2 px-3 py-2">
+    <li className="group/row grid-cols-agent-change type-secondary hover:bg-table-row-hover grid items-center gap-x-5 gap-y-2 px-3 py-2.5">
       {change.option === undefined ? (
         <Button
           variant="plain"
@@ -311,7 +311,7 @@ const ChangeRow = ({
         <Who change={change} />
       </span>
       <When at={change.at} now={now} />
-      <span className="flex justify-end opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100">
+      <span className="flex min-h-7 justify-end opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100">
         {way !== undefined && <WayButton way={way} />}
       </span>
       {open && (

@@ -444,7 +444,7 @@ export class MockCli {
   readonly stdins: { args: string[]; text: string }[] = [];
   /**
    * Every refresh and search request the page sent serve, in order, as the store made it: a JSON
-   * object with `type`, `request_id` and, for a search, `query`.
+   * object with `type`, `request_id`, for a search `query`, and for a refresh of the sets alone `only`.
    */
   readonly serveRequests: string[] = [];
   /** The paths of every call to the opener plugin's reveal, in order: what the app showed in Finder. */
@@ -1247,7 +1247,7 @@ export class MockCli {
       this.serveRequests.push(
         JSON.stringify(
           method === "refresh"
-            ? { request_id: id, type: method }
+            ? { only: field(params, "only"), request_id: id, type: method }
             : { query, request_id: id, type: method }
         )
       );

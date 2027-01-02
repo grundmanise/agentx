@@ -22,7 +22,7 @@ import {
   withFiles,
 } from "./fixtures/agents.ts";
 import { registerShowReads } from "./fixtures/skills.ts";
-import { entrancesOnReturn } from "./harness/animations.ts";
+import { entrancesOnReturn, settled } from "./harness/animations.ts";
 import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
@@ -773,10 +773,15 @@ test("History says who changed an option, by filter, with the lines of a file an
   const changes = sheet(page).getByRole("listitem");
   await expect(changes).toHaveCount(3);
   await expect(changes.first()).toContainText("CLAUDE.md+1−1");
-  await changes.first().getByRole("button", { name: "CLAUDE.md" }).click();
+  // The row stays where it is as its lines open under it.
+  const change = changes.first().getByRole("button", { name: "CLAUDE.md" });
+  await settled(sheet(page));
+  const closed = await change.boundingBox();
+  await change.click();
   await expect(
     sheet(page).getByRole("region", { name: "Changes of CLAUDE.md" })
   ).toContainText("very");
+  expect(await change.boundingBox()).toEqual(closed);
 
   await sheet(page).getByRole("button", { name: "Filter Who" }).click();
   await page.getByRole("checkbox", { name: "You" }).click();
