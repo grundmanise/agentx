@@ -358,3 +358,91 @@ func TestSetEnableWithNoAgentLeft(t *testing.T) {
 	h.mustRun("set", "enable", "Writing")
 	equal(t, "once it is back", placedNow(t, h, "alpha"), "alpha: symlink cortex")
 }
+
+// TestSetDisableKeepsTheLibrary: a configuration whose skills directory has
+// become a link to the library holds the skill itself, whatever copy the
+// settings record there, so disabling a set takes nothing out of it.
+func TestSetDisableKeepsTheLibrary(t *testing.T) {
+	t.Parallel()
+	h, s := installHarness(t)
+	h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "cortex", "--copy")
+	h.mustRun("set", "create", "Writing", "alpha")
+	skills := filepath.Join(h.home, ".snowflake", "cortex", "skills")
+	if err := os.RemoveAll(skills); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(h.library, skills); err != nil {
+		t.Fatal(err)
+	}
+	edited := filepath.Join(h.library, "alpha", "notes.md")
+	writeFile(t, edited, "mine")
+	contains(t, "disable", h.mustRun("set", "disable", "Writing").stderr, "cortex reads alpha from the library itself, so it still sees it")
+	equal(t, "the edit", fileBody(t, edited), "mine")
+}
+
+// TestSetEnableInPart: a configuration that could not take a skill back is
+// tried again by a later run, and disabling the set meanwhile forgets none
+// of the others.
+func TestSetEnableInPart(t *testing.T) {
+	t.Parallel()
+	h, s := installHarness(t)
+	h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "claude-code", "--to", "cortex")
+	h.mustRun("set", "create", "Writing", "alpha")
+	placed := placedNow(t, h, "alpha")
+	h.mustRun("set", "disable", "Writing")
+	blocked := filepath.Join(h.home, ".claude", "skills", "alpha")
+	if err := os.Mkdir(blocked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(blocked, "SKILL.md"), "another skill")
+	h.mustRun("set", "enable", "Writing")
+	if err := os.RemoveAll(blocked); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "in part", placedNow(t, h, "alpha"), "alpha: symlink cortex")
+
+	h.mustRun("set", "disable", "Writing")
+	h.mustRun("set", "enable", "Writing")
+	equal(t, "disabled and enabled", placedNow(t, h, "alpha"), placed)
+}
+
+// TestSetEnableInASharedDirectory: configurations that share a skills
+// directory share one copy, and each keeps it as its own.
+func TestSetEnableInASharedDirectory(t *testing.T) {
+	t.Parallel()
+	h, s := installHarness(t)
+	claude := filepath.Join(h.home, ".claude", "skills")
+	cortex := filepath.Join(h.home, ".snowflake", "cortex", "skills")
+	if err := os.MkdirAll(claude, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(cortex); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(claude, cortex); err != nil {
+		t.Fatal(err)
+	}
+	h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "claude-code", "--to", "cortex", "--copy")
+	h.mustRun("set", "create", "Writing", "alpha")
+	settings := filepath.Join(h.agentx, "settings.json")
+	before := fileBody(t, settings)
+	h.mustRun("set", "disable", "Writing")
+	h.mustRun("set", "enable", "Writing")
+	equal(t, "the settings", fileBody(t, settings), before)
+}
+
+// TestSetCreateDisabled: a set made disabled takes nothing out, and enabling
+// it puts back what an earlier one of its skills took out.
+func TestSetCreateDisabled(t *testing.T) {
+	t.Parallel()
+	h, s := installHarness(t)
+	h.mustRun("skill", "add", s.url, "--name", "alpha", "--name", "beta", "--to", "cortex")
+	h.mustRun("set", "create", "Writing", "alpha")
+	h.mustRun("set", "disable", "Writing")
+	h.mustRun("set", "delete", "Writing")
+	out := h.mustRun("--json", "set", "create", "Writing", "alpha", "beta", "--disabled")
+	equal(t, "the set event", h.one(out.stdout, "set")["disabled"], any(true))
+	equal(t, "made", placedNow(t, h, "alpha", "beta"), "alpha:, beta: symlink cortex")
+	h.mustRun("set", "enable", "Writing")
+	equal(t, "enabled", placedNow(t, h, "alpha", "beta"), "alpha: symlink cortex, beta: symlink cortex")
+}

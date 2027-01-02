@@ -384,12 +384,9 @@ test("Undo makes a deleted set that was disabled again, disabled", async ({
   await expect(toasts(page)).toContainText(
     "Deleted Writing. Its skills stay disabled."
   );
-  cli.register(["set", "create", "--color", "red", "--", "Writing", LETTERS], {
-    events: [{ color: "red", name: "Writing", skills: [], type: "set" }],
-  });
   await change(
     cli,
-    ["set", "disable", "--", "Writing"],
+    ["set", "create", "--color", "red", "--disabled", "--", "Writing", LETTERS],
     [clientWork, off],
     async () => {
       await toasts(page).getByRole("button", { name: "Undo" }).click();

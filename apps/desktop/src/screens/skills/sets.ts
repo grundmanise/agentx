@@ -13,7 +13,6 @@ import { plural } from "#/lib/plural.ts";
 import { followRename, skillsRoute } from "#/screens/skills/open.ts";
 import { logicalId } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
-import { asOneUpdate } from "#/store/feed.ts";
 import { agentx } from "#/store/runner.ts";
 import { useAppStore } from "#/store/store.ts";
 
@@ -200,16 +199,17 @@ export const deleteSet = async ({
   name,
   skills,
 }: SkillSet) => {
-  const restore = async () => {
+  const restore = () => {
     const here = new Set(
       useAppStore.getState().inventory?.skills.map((s) => s.logical_id)
     );
-    return await agentx(
+    void agentx(
       [
         "set",
         "create",
         "--color",
         color,
+        ...(disabled === true ? ["--disabled"] : []),
         "--",
         name,
         ...skills.filter((id) => here.has(id)),
@@ -217,16 +217,8 @@ export const deleteSet = async ({
       { label: setLabel(name) }
     );
   };
-  const restoreDisabled = async () => {
-    const { exitCode } = await restore();
-    if (exitCode === EXIT_CODES.ok) {
-      await agentx(["set", "disable", "--", name], { label: setLabel(name) });
-    }
-  };
   await agentx(["set", "delete", "--", name], {
-    action: undo(() => {
-      void (disabled === true ? asOneUpdate(restoreDisabled) : restore());
-    }),
+    action: undo(restore),
     label: setLabel(name),
     success: deletedText(name, disabled),
   });

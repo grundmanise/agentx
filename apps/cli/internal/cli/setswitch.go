@@ -55,8 +55,8 @@ type setSwitch struct {
 }
 
 // setDisable takes the placements of the set's library skills away and
-// records where each was, in one journaled mutation. A skill that has no
-// placement keeps what an earlier run recorded.
+// records where each was, in one journaled mutation, beside what an earlier
+// run recorded.
 func (inv *invocation) setDisable(ctx context.Context, name string) error {
 	return inv.switchSet(ctx, name, false, func(sw *setSwitch) error {
 		var outside []string
@@ -78,7 +78,7 @@ func (inv *invocation) setDisable(ctx context.Context, name string) error {
 			}
 			sw.changed = append(sw.changed, sk.Name)
 			if i := sw.file.DisabledSkill(sk.ID); i >= 0 {
-				sw.file.Disabled[i] = was
+				sw.file.Disabled[i] = withEarlier(was, sw.file.Disabled[i])
 			} else {
 				sw.file.Disabled = append(sw.file.Disabled, was)
 			}
@@ -98,9 +98,26 @@ func (inv *invocation) setDisable(ctx context.Context, name string) error {
 	})
 }
 
+// withEarlier is was with the configurations of earlier, the record of the
+// same skill, that was does not name.
+func withEarlier(was, earlier home.DisabledSkill) home.DisabledSkill {
+	for _, id := range earlier.Configurations {
+		if slices.Contains(was.Configurations, id) {
+			continue
+		}
+		was.Configurations = addSorted(was.Configurations, id)
+		if slices.Contains(earlier.Copies, id) {
+			was.Copies = addSorted(was.Copies, id)
+		}
+	}
+	return was
+}
+
 // takeOut stages the removal of each placement agentx made of lib and
 // records its configuration in was. Anything else at a placement path, and
-// a copy whose files differ from the library's, is kept with a warning.
+// a copy whose files differ from the library's, is kept with a warning. So is
+// the library's own directory, which a skills directory that leads to the
+// library holds.
 func (inv *invocation) takeOut(sw *setSwitch, lib scan.LibrarySkill, was *home.DisabledSkill) error {
 	copies := slices.Clone(sw.edit.copiesOf(lib.Name))
 	staged := map[string]bool{}
@@ -111,6 +128,10 @@ func (inv *invocation) takeOut(sw *setSwitch, lib scan.LibrarySkill, was *home.D
 			return err
 		}
 		if home.IsAbsent(state) {
+			continue
+		}
+		if isLibraryDirectory(path, lib.Path) {
+			inv.out.warn(t.id + " reads " + lib.Name + " from the library itself, so it still sees it (" + path + ")")
 			continue
 		}
 		mode := agentxPlacement(t, path, state, lib.Path, copies)
@@ -137,8 +158,8 @@ func (inv *invocation) takeOut(sw *setSwitch, lib scan.LibrarySkill, was *home.D
 
 // setEnable places each skill set disable took out again, in one journaled
 // mutation: in every configuration it was in that is still detected, as a
-// copy where it was one. A skill none of them could take back stays
-// recorded, for a later run.
+// copy where it was one. A configuration that could not take it back stays
+// recorded for a later run, and so does a skill none of them could.
 func (inv *invocation) setEnable(ctx context.Context, name string) error {
 	return inv.switchSet(ctx, name, true, func(sw *setSwitch) error {
 		for _, t := range sw.targets {
@@ -167,24 +188,41 @@ func (inv *invocation) setEnable(ctx context.Context, name string) error {
 				continue
 			}
 			sw.changed = append(sw.changed, sk.Name)
-			sw.file.Disabled = slices.Delete(sw.file.Disabled, i, i+1)
+			left := func(ids []string) []string {
+				return slices.DeleteFunc(slices.Clone(ids), func(id string) bool {
+					is := func(t placeTarget) bool { return t.id == id }
+					return !slices.ContainsFunc(targets, is) || slices.ContainsFunc(done.placed, is)
+				})
+			}
+			was.Configurations, was.Copies = left(was.Configurations), left(was.Copies)
+			if len(was.Configurations) > 0 {
+				sw.file.Disabled[i] = was
+			} else {
+				sw.file.Disabled = slices.Delete(sw.file.Disabled, i, i+1)
+			}
 		}
 		return nil
 	})
 }
 
 // putBack stages the placement of lib in each of targets, as skill add
-// makes one, a copy in those of copies.
+// makes one, a copy in those of copies. Targets that share a skills
+// directory share the placement.
 func (inv *invocation) putBack(sw *setSwitch, lib scan.LibrarySkill, targets []placeTarget, copies []string, done *placements) {
-	staged := map[string]bool{}
+	staged := map[string]placements{}
 	for _, t := range targets {
 		key := canonicalPath(t.ownPlace(lib.Name))
-		if staged[key] {
-			continue
+		one, shared := staged[key]
+		switch {
+		case !shared:
+			inv.stagePlacement(sw.m, libraryPlaceable(lib), t, lib.Path, slices.Contains(copies, t.id), sw.edit.copiesOf(lib.Name), &one)
+			staged[key] = one
+		case len(one.placed) > 0:
+			one.placed = []placeTarget{t}
+			if len(one.copies) > 0 {
+				one.copies = []string{t.id}
+			}
 		}
-		staged[key] = true
-		var one placements
-		inv.stagePlacement(sw.m, libraryPlaceable(lib), t, lib.Path, slices.Contains(copies, t.id), sw.edit.copiesOf(lib.Name), &one)
 		sw.edit.addCopies(lib.Name, one.copies)
 		done.placed = append(done.placed, one.placed...)
 	}

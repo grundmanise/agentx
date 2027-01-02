@@ -98,6 +98,7 @@ const setSkillHelp = "<skill> is the name of a skill in the library, <plugin>:<s
 
 func newSetCreateCommand(inv *invocation) *cobra.Command {
 	var color string
+	var disabled bool
 	cmd := &cobra.Command{
 		Use:         "create <name> [<skill>...]",
 		Short:       "Make a set, with the skills given",
@@ -115,10 +116,11 @@ func newSetCreateCommand(inv *invocation) *cobra.Command {
 					return err
 				}
 			}
-			return inv.setCreate(cmd.Context(), args[0], args[1:], color)
+			return inv.setCreate(cmd.Context(), args[0], args[1:], color, disabled)
 		},
 	}
 	cmd.Flags().StringVar(&color, "color", "", "the color: "+strings.Join(home.SetColors, ", ")+"; left out, one no other set has")
+	cmd.Flags().BoolVar(&disabled, "disabled", false, "make it a disabled set; its skills stay where they are")
 	return cmd
 }
 
@@ -313,7 +315,7 @@ func (inv *invocation) setList(ctx context.Context) error {
 	return nil
 }
 
-func (inv *invocation) setCreate(ctx context.Context, name string, args []string, color string) error {
+func (inv *invocation) setCreate(ctx context.Context, name string, args []string, color string, disabled bool) error {
 	name, err := validSetName(name)
 	if err != nil {
 		return err
@@ -322,7 +324,7 @@ func (inv *invocation) setCreate(ctx context.Context, name string, args []string
 	if err != nil {
 		return err
 	}
-	set := home.Set{Name: name, Color: color, Skills: skills}
+	set := home.Set{Name: name, Color: color, Skills: skills, Disabled: disabled}
 	err = inv.changeSets(ctx, func(sets []home.Set) ([]home.Set, error) {
 		if i := setCalled(sets, name); i >= 0 {
 			return nil, setTaken(sets[i])
