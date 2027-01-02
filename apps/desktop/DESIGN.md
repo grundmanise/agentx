@@ -45,6 +45,7 @@ Grey ramp (dark → light):
 | `gray-800` | `#2c2c31` |
 | `gray-700` | `#3a3a41` |
 | `gray-600` | `#4a4a52` |
+| `gray-400` | `#6c6c74` |
 | `gray-300` | `#8b8b93` |
 | `gray-250` | `#a0a0a8` |
 | `gray-200` | `#b4b4bb` |
@@ -272,6 +273,7 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | Token | Primitive | Element |
 | --- | --- | --- |
 | `set.red` … `set.pink` | `red-200`, `orange-200`, `amber-200`, `lime-200`, `green-200`, `teal-200`, `sky-200`, `blue-200`, `violet-200`, `pink-200` | A set's dot, in the ten colours the CLI names. Pale, so that a set's lime is never read as the accent |
+| `set.off-text` | `gray-400` | A disabled set's name, and its count in the sidebar |
 
 #### Agent client logos and toggle rows
 
@@ -438,11 +440,11 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 
 ### Contrast rules
 
-Every text colour token reaches at least 4.5:1 (WCAG AA) on the backgrounds it is used on: the shell, page, card, sheet, overlay (palette, dialog, popover, toast), input and code backgrounds, the row and table hover fills, and the button and pill fills. The tightest pair is `text.muted` (`gray-300`) on `palette.row-active` at 4.69:1.
+Every text colour token but those named below reaches at least 4.5:1 (WCAG AA) on the backgrounds it is used on: the shell, page, card, sheet, overlay (palette, dialog, popover, toast), input and code backgrounds, the row and table hover fills, and the button and pill fills. The tightest pair is `text.muted` (`gray-300`) on `palette.row-active` at 4.69:1.
 
 - Body text is `text.primary`–`text.muted`. `text.hint` and `text.caption` are for helper text, keys, captions, counts, meta and placeholders.
 - A caption, the title of a section or of a group, is lighter and heavier than the text under it: `type.caption` in `text.primary`, `group.label`, `subgroup.label` or `popover.caption`.
-- `gray-300` is the darkest grey for text a person needs to read. `text.disabled` and `text.faint` (`gray-600`, `gray-700`) stay below 4.5:1, so use them only for disabled controls, which WCAG exempts, and for line numbers and marks that are not content.
+- `gray-300` is the darkest grey for text a person needs to read. `text.disabled` and `text.faint` (`gray-600`, `gray-700`) stay below 4.5:1, so use them only for what is disabled, such as a control, which WCAG exempts, and for line numbers and marks that are not content. `set.off-text` (`gray-400`) is between the two, at least 3:1, so a disabled set's name can be read and still tells it from an enabled one.
 - Check a new pairing before you use it, and keep it at 4.5:1 or more.
 - Never put alpha-muted text on accent fills.
 
@@ -954,12 +956,13 @@ A client with no bundled logo shows two letters of its name, drawn as an image l
 
 ### Sets
 
-A set is its dot and its name wherever it shows (`src/components/set-tag.tsx`): the dot is 6px in a pill, 8 in the sidebar and a picker, 12 as a swatch and by the title of an open set. The name alone tells one set from another, so the colour is never the only sign.
+A set is its dot and its name wherever it shows (`src/components/set-tag.tsx`): the dot is 6px in a pill, 8 in the sidebar and a picker, 12 as a swatch and by the title of an open set. The name alone tells one set from another, so the colour is never the only sign. Of a disabled set's dot only a 1px ring is left, in the set's colour, and its name is in `set.off-text`, wherever it shows; so is its count in the sidebar, where the name brightens when pointed at, as any nav item.
 
-- **On a row**, among every skill: one line of pills under the description (`pill.neutral-*`, `pill.radius`, 20 high, `type.row-desc`), at most three sets, then "+n" with the rest in its tooltip. A row in no set has no such line. Inside an open set no row shows its sets.
+- **On a row**, among every skill: one line of pills under the description (`pill.neutral-*`, `pill.radius`, 20 high, `type.row-desc`), at most three sets, then "+n" with the rest in its tooltip. A row in no set has no such line. The pills are not washed out with their row (`row.off`): each shows whether its set is disabled. Inside an open set no row shows its sets.
 - **In the detail pane**: the same pills, 22 high, between the name and the notices, each with a 10px `CloseIcon` that lies over the dot, on the pill's own fill, while the pill is pointed at or the cross has the focus, so nothing moves; it takes the skill out of the set. Then a ghost icon button as tall that opens the picker; with no set, a ghost button with a label.
 - **The picker** (`src/screens/skills/set-picker.tsx`): a popover with 8px padding, a list search field, a checkbox row per set and, for a name no set has, a row that makes it. A row whose command runs longer than `spinner.delay` ends with a `Spinner`.
-- **The menu of a set**, under a `MoreIcon` button in the place of the Skills header's actions while the set is open, and on a right-click on the set in the sidebar: Rename, the ten colours as a radio group of swatches in one row, the set's ringed, and Delete in `tone.danger.fg`. Delete asks nothing, since no skill goes and the toast has Undo.
+- **Disable or Enable**: a small secondary morph button before the menu's while a set is open, Disable itself disabled when no agent has a library skill of the set. While its command runs longer than `spinner.delay`, the menu button beside it shows a `Spinner`, so the title keeps its width.
+- **The menu of a set**, under a `MoreIcon` button in the place of the Skills header's actions while the set is open, and on a right-click on the set in the sidebar: Rename, Disable set or Enable set, the ten colours as a radio group of swatches in one row, the set's ringed, and Delete in `tone.danger.fg`. Delete asks nothing, since no skill goes and the toast has Undo.
 
 **Dragging.** A row drags its skill, a picked row every picked one, and a group's or plugin's header the skills listed under it, onto a set in the sidebar or onto New set. A press is a drag once the pointer has moved 6px, so a click still selects. A card with the skill's name follows the pointer, on the menu's surface; several skills are a stack of cards, the pressed one on top, two more showing under it and the count in a pill at its corner (`src/screens/skills/drag-stack.tsx`, §8 "Drag stack"). The item under it takes `shell.nav-drop-bg` and `shell.nav-drop-border`, and the list of sets scrolls while the pointer is at its top or bottom edge. Escape gives up. The screens take no pointer meanwhile, so nothing tints or opens under a drag, and a move of the pointer renders nothing but the two items the target leaves and enters. The picker does the same without dragging.
 

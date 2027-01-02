@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 
 import type { SetColor, SkillSet } from "#/cli/events.gen.ts";
 import { MoreIcon } from "#/components/icons/more.tsx";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { SetDot } from "#/components/set-tag.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -24,12 +25,14 @@ import {
 } from "#/components/ui/dropdown-menu.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { useSlow } from "#/lib/use-slow.ts";
+import { useSkillRows } from "#/screens/skills/rows.ts";
 import {
   deleteSet,
   recolorSet,
   SET_COLORS,
   setLabel,
   startNaming,
+  switchSet,
   useNaming,
 } from "#/screens/skills/sets.ts";
 import { usePending } from "#/store/runner.ts";
@@ -88,12 +91,51 @@ const Swatches = ({
   );
 };
 
+/** Whether there is anything to switch: the set is disabled, or an agent has a library skill of it. */
+const useSwitchable = (set: SkillSet) => {
+  const rows = useSkillRows();
+  return (
+    set.disabled === true ||
+    rows.some(
+      (row) =>
+        row.enabled &&
+        row.entry !== undefined &&
+        row.sets.some((s) => s.name === set.name)
+    )
+  );
+};
+
+/** Disables an open set, or enables a disabled one; the menu beside it shows the command running. */
+export const SetSwitch = ({ set }: { set: SkillSet }) => {
+  const disabled = set.disabled === true;
+  const pending = usePending(setLabel(set.name));
+  const switchable = useSwitchable(set);
+  return (
+    <MorphButton
+      track="set.switch"
+      morph={disabled}
+      size="sm"
+      disabled={!switchable}
+      aria-busy={pending ? true : undefined}
+      onClick={() => {
+        if (!pending) {
+          void switchSet(set.name, disabled);
+        }
+      }}
+    >
+      {disabled ? "Enable" : "Disable"}
+    </MorphButton>
+  );
+};
+
 /**
- * What can be done to a set: Rename, which edits the name in the sidebar, the ten colours and
- * Delete set, which leaves its skills where they are.
+ * What can be done to a set: Rename, which edits the name in the sidebar, Disable or Enable, the
+ * ten colours and Delete set, which leaves its skills where they are.
  */
 const Rows = ({ set, kind }: { set: SkillSet; kind: keyof typeof kinds }) => {
   const parts = kinds[kind];
+  const pending = usePending(setLabel(set.name));
+  const switchable = useSwitchable(set);
   return (
     <>
       <parts.Item
@@ -103,6 +145,17 @@ const Rows = ({ set, kind }: { set: SkillSet; kind: keyof typeof kinds }) => {
         }}
       >
         <span className="type-body text-text-primary">Rename</span>
+      </parts.Item>
+      <parts.Item
+        track="set.switch"
+        disabled={pending || !switchable}
+        onSelect={() => {
+          void switchSet(set.name, set.disabled === true);
+        }}
+      >
+        <span className="type-body text-text-primary">
+          {set.disabled === true ? "Enable set" : "Disable set"}
+        </span>
       </parts.Item>
       <parts.Separator />
       <Swatches
@@ -183,12 +236,15 @@ export const SetContextMenu = ({
 export const SetColorMenu = ({
   color,
   disabled,
+  off,
   open,
   onOpenChange,
   onPick,
 }: {
   color: SetColor;
   disabled: boolean;
+  /** Whether the set is disabled. */
+  off: boolean | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPick: (color: SetColor) => void;
@@ -203,7 +259,7 @@ export const SetColorMenu = ({
         title="Color"
         disabled={disabled}
       >
-        <SetDot color={color} size="md" />
+        <SetDot color={color} off={off} size="md" />
       </Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent
