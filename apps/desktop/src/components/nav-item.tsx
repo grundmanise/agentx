@@ -10,6 +10,7 @@ import { Spinner } from "#/components/ui/spinner.tsx";
 import { isComposing } from "#/lib/composing.ts";
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
+import { useSlow } from "#/lib/use-slow.ts";
 
 const navItemVariants = cva(
   "rounded-shell-nav type-nav gap-nav-icon flex min-w-0 flex-none items-center px-2.5 text-left focus-visible:-outline-offset-2",
@@ -115,9 +116,9 @@ export const NavButton = ({
   </button>
 );
 
-/** How many of a nav item's things there are, or a `Spinner` while a command changes them. */
+/** How many of a nav item's things there are, or a `Spinner` while a slow command changes them. */
 export const NavCount = ({ n, pending }: { n: number; pending: boolean }) =>
-  pending ? (
+  useSlow(pending) ? (
     <span className="text-text-muted flex">
       <Spinner />
     </span>
@@ -127,8 +128,8 @@ export const NavCount = ({ n, pending }: { n: number; pending: boolean }) =>
 
 /**
  * The field a nested nav item becomes while its name is typed, in the item's place. Enter or
- * leaving the field saves, and Escape cancels. While it saves, it keeps the name and ends with a
- * `Spinner`. The icon can be a control, which is part of the field.
+ * leaving the field saves, and Escape cancels. While it saves, it keeps the name, and a slow save
+ * ends it with a `Spinner`. The icon can be a control, which is part of the field.
  */
 export const NavNameField = ({
   icon,
@@ -160,6 +161,7 @@ export const NavNameField = ({
 }) => {
   const [value, setValue] = useState(initial);
   const [saving, setSaving] = useState(false);
+  const slow = useSlow(saving);
   const ref = useRef<HTMLInputElement>(null);
   // Enter saves, and then the field loses the focus: it saves once.
   const done = useRef(false);
@@ -237,7 +239,7 @@ export const NavNameField = ({
           }
         }}
       />
-      {saving && (
+      {slow && (
         <span className="text-text-muted absolute inset-y-0 right-2.5 flex items-center">
           <Spinner />
         </span>

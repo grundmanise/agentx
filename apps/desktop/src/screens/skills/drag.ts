@@ -2,10 +2,13 @@
 // them, or a header with every skill listed under it. It uses pointer events, since a browser
 // drag cannot start on a button everywhere, and a plain click still clicks. What a drag ends on is the
 // element under the pointer with a `data-drop`. Moving the pointer changes the store only when the
-// target changes, so a move draws no row again: the label follows the pointer on its own.
+// target changes, so a move draws no row again: the stack of cards (src/screens/skills/drag-stack.tsx)
+// follows the pointer on its own.
 import { create } from "zustand";
 
-import { plural } from "#/lib/plural.ts";
+import { isMac } from "#/lib/platform.ts";
+import { eatClick, movedFrom, scrollNearEdge } from "#/lib/pointer-drag.ts";
+import type { Point, Press } from "#/lib/pointer-drag.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import {
   addToSet,
@@ -14,12 +17,8 @@ import {
   startNaming,
 } from "#/screens/skills/sets.ts";
 
-/** How far the pointer moves, in px, before a press is a drag. */
-const THRESHOLD = 6;
-/** How near the sets list's top or bottom edge, in px, the pointer scrolls it. */
-const EDGE = 20;
-/** How far the sets list scrolls in a frame, in px. */
-const SCROLL_STEP = 5;
+/** How many cards fly to the pointer; the count says how many skills there are. */
+const MAX_CARDS = 8;
 
 /** What a drop on New set is onto. */
 export const DROP_NEW_SET = "new set";
@@ -27,49 +26,88 @@ export const DROP_NEW_SET = "new set";
 /** What a drop on the set called `name` is onto. */
 export const dropOnSet = (name: string) => setLabel(name);
 
-export interface Point {
-  x: number;
-  y: number;
+/** A dragged skill's card: its name, and where its row was as the drag started. */
+export interface DragCard {
+  key: string;
+  name: string;
+  at: Point;
 }
 
-/** The drag that runs: what its label says, where it started, and what it is over. */
+/** What a drag shows: its cards, the last on top. */
+export interface Dragged {
+  id: number;
+  cards: DragCard[];
+  /** The rows it takes, by their keys. */
+  keys: ReadonlySet<string>;
+  /** Where it started. */
+  from: Point;
+}
+
+/** How a drag ended: its skills went into a set, or nowhere. */
+export type DragEnd = "dropped" | "given up";
+
+/** The drag that runs, or ended and still leaves the screen, and what it is over. */
 export const useDrag = create<{
-  label?: string;
-  from?: Point;
+  dragged?: Dragged;
   over?: string;
+  ended?: DragEnd;
 }>()(() => ({}));
+
+/** Whether the row `key` is in the hand. */
+export const useDragged = (key: string) =>
+  useDrag((s) => s.ended === undefined && s.dragged?.keys.has(key) === true);
+
+/** Takes the cards of the drag `id` off the screen, once they left. */
+export const clearDrag = (id: number) => {
+  if (useDrag.getState().dragged?.id === id) {
+    useDrag.setState({}, true);
+  }
+};
+
+let drags = 0;
+
+/** What a press takes once it is a drag. */
+interface Held {
+  rows: SkillRow[];
+  /** The key of the row that was pressed, if it was one. */
+  pressed?: string;
+  /** Where the row of a skill starts on the screen, when it shows. */
+  placeOf: (row: SkillRow) => Point | undefined;
+}
+
+/** The cards of `rows`, bottom to top: the pressed one on top, over those nearest to it in the list. */
+const cardsOf = (
+  rows: SkillRow[],
+  from: Point,
+  { pressed, placeOf }: Pick<Held, "pressed" | "placeOf">
+) => {
+  const cards = rows.map((row) => {
+    const at = placeOf(row);
+    const far = at === undefined ? Infinity : Math.abs(at.y - from.y);
+    return {
+      card: { at: at ?? from, key: row.key, name: row.name },
+      far: row.key === pressed ? -1 : far,
+    };
+  });
+  cards.sort((a, b) => (a.far === b.far ? 0 : b.far - a.far));
+  return cards.slice(-MAX_CARDS).map(({ card }) => card);
+};
 
 const targetAt = ({ x, y }: Point) =>
   document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop]")?.dataset
     .drop;
 
-const eat = (e: Event) => {
-  e.preventDefault();
-  e.stopPropagation();
-};
-
-/** Drops the click the browser makes of the press that ends now, so a drag selects nothing. */
-const eatClick = () => {
-  globalThis.addEventListener("click", eat, { capture: true, once: true });
-  setTimeout(() => {
-    globalThis.removeEventListener("click", eat, { capture: true });
-  }, 0);
-};
-
 /** Scrolls the sets list while the pointer is near its top or bottom edge. */
 const scrollAt = ({ x, y }: Point) => {
   const list = document.querySelector("[data-drop-list]");
   const box = list?.getBoundingClientRect();
-  if (!list || !box || x < box.left || x > box.right) {
-    return false;
-  }
-  const top = list.scrollTop;
-  if (Math.abs(y - box.top) < EDGE) {
-    list.scrollTop -= SCROLL_STEP;
-  } else if (Math.abs(y - box.bottom) < EDGE) {
-    list.scrollTop += SCROLL_STEP;
-  }
-  return list.scrollTop !== top;
+  return (
+    list !== null &&
+    box !== undefined &&
+    x >= box.left &&
+    x <= box.right &&
+    scrollNearEdge(list, y)
+  );
 };
 
 const drop = (target: string, rows: SkillRow[]) => {
@@ -81,22 +119,16 @@ const drop = (target: string, rows: SkillRow[]) => {
 };
 
 /**
- * Watches a press on something that stands for skills: once the pointer moves, `rowsOf` says
+ * Watches a press on something that stands for skills: once the pointer moves, `holds` says
  * which, and they are dragged until the button is let go or Escape cancels. `currentTarget` holds
  * the pointer from then on, so nothing the pointer passes over is hovered.
  */
-export const startDrag = (
-  down: {
-    button: number;
-    clientX: number;
-    clientY: number;
-    pointerId: number;
-    pointerType: string;
-    currentTarget: Element;
-  },
-  rowsOf: () => SkillRow[]
-) => {
+export const startDrag = (down: Press, holds: () => Held) => {
   if (down.button !== 0 || down.pointerType === "touch") {
+    return;
+  }
+  // Control with a click is a right-click there.
+  if (isMac && down.ctrlKey) {
     return;
   }
   const listening = new AbortController();
@@ -107,11 +139,16 @@ export const startDrag = (
   let at = from;
   let frame = 0;
 
-  const end = () => {
+  const end = (ended: DragEnd) => {
     listening.abort();
     cancelAnimationFrame(frame);
     delete document.documentElement.dataset.dragging;
-    useDrag.setState({}, true);
+    if (rows !== undefined) {
+      useDrag.setState({ ended, over: undefined });
+    }
+  };
+  const giveUp = () => {
+    end("given up");
   };
   const follow = () => {
     const over = targetAt(at);
@@ -131,27 +168,35 @@ export const startDrag = (
     (e) => {
       // The button was let go where no event told, such as in a native menu.
       if (e.buttons === 0) {
-        end();
+        giveUp();
         return;
       }
       at = { x: e.clientX, y: e.clientY };
       if (rows === undefined) {
-        if (Math.hypot(at.x - from.x, at.y - from.y) < THRESHOLD) {
+        if (!movedFrom(from, at)) {
           return;
         }
-        const held = settable(rowsOf());
-        const [first] = held;
-        if (first === undefined) {
+        const held = holds();
+        const taken = settable(held.rows);
+        if (taken.length === 0) {
           listening.abort();
           return;
         }
-        rows = held;
+        rows = taken;
         source.setPointerCapture(pointerId);
         document.documentElement.dataset.dragging = "";
-        useDrag.setState({
-          from: at,
-          label: held.length === 1 ? first.name : plural(held.length, "skill"),
-        });
+        drags += 1;
+        useDrag.setState(
+          {
+            dragged: {
+              cards: cardsOf(rows, from, held),
+              from: at,
+              id: drags,
+              keys: new Set(rows.map((row) => row.key)),
+            },
+          },
+          true
+        );
         frame = requestAnimationFrame(scroll);
       }
       follow();
@@ -162,12 +207,11 @@ export const startDrag = (
     "pointerup",
     (e) => {
       const target = targetAt({ x: e.clientX, y: e.clientY });
-      const dragged = rows;
-      end();
-      if (dragged !== undefined) {
+      end(target === undefined ? "given up" : "dropped");
+      if (rows !== undefined) {
         eatClick();
         if (target !== undefined) {
-          drop(target, dragged);
+          drop(target, rows);
         }
       }
     },
@@ -179,7 +223,7 @@ export const startDrag = (
       if (rows !== undefined && e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        end();
+        giveUp();
         globalThis.addEventListener("pointerup", eatClick, { once: true });
       }
     },
@@ -192,6 +236,6 @@ export const startDrag = (
     },
     { signal }
   );
-  globalThis.addEventListener("pointercancel", end, { signal });
-  globalThis.addEventListener("blur", end, { signal });
+  globalThis.addEventListener("pointercancel", giveUp, { signal });
+  globalThis.addEventListener("blur", giveUp, { signal });
 };

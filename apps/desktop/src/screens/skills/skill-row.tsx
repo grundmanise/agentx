@@ -9,9 +9,12 @@ import { ListRow } from "#/components/list-row.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { escapeControls } from "#/lib/control-chars.ts";
 import { markdownText } from "#/lib/inline-markdown.ts";
+import { pickModeOf } from "#/lib/multi-select.ts";
+import type { PickMode } from "#/lib/multi-select.ts";
 import { bannerFor } from "#/screens/skills/banners.ts";
 import type { BannerFacts } from "#/screens/skills/banners.ts";
-import { kindAndPlace, logicalId } from "#/screens/skills/projection.ts";
+import { useDragged } from "#/screens/skills/drag.ts";
+import { kindAndPlace } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import { RowSets } from "#/screens/skills/row-sets.tsx";
 import { seenTwice, sightsOf } from "#/screens/skills/sights.ts";
@@ -55,10 +58,10 @@ const alertTones: Record<RowAlert["tone"], string> = {
 };
 
 /**
- * One skill in the list, washed out (`row.off`) when it is in no agent client, unless it has an error: its name, a pencil
+ * One skill in the list, washed out (`row.off`) while it is dragged and when it is in no agent client, unless it has an error: its name, a pencil
  * when it holds edits its source lacks, an Update pill when it has one, one icon when something is wrong with it, and the logos of the agent
- * clients that see it, then its description and its sets. Cmd or Ctrl with a click picks the row,
- * and a click alone shows the skill in the detail pane, where the banner says what
+ * clients that see it, then its description and its sets. Cmd, Ctrl or Shift with a click picks
+ * rows (src/lib/multi-select.ts), and a click alone shows the skill in the detail pane, where the banner says what
  * the icon stands for. It draws again only when one of its props changes, so the list passes it the
  * same values from one render to the next.
  */
@@ -84,9 +87,10 @@ const SkillRowView = ({
   /** Whether the row has the selected background. */
   lit: boolean;
   onSelect: (row: SkillRow) => void;
-  /** Picks the row or drops it, for the sets the picked rows go in. */
-  onPick: (row: SkillRow) => void;
+  /** Picks or drops the row, or picks the rows up to it. */
+  onPick: (row: SkillRow, mode: PickMode) => void;
 }) => {
+  const dragged = useDragged(row.key);
   const clients = row.agents
     .map((id) => configurations.find((c) => c.id === id))
     .filter((c) => c !== undefined);
@@ -109,17 +113,18 @@ const SkillRowView = ({
       selected={selected}
       lit={lit}
       onSelect={(e) => {
-        if (!e.metaKey && !e.ctrlKey) {
+        const mode = pickModeOf(e);
+        if (mode === undefined) {
           onSelect(row);
-        } else if (logicalId(row) !== undefined) {
-          onPick(row);
+        } else {
+          onPick(row, mode);
         }
       }}
     >
       {(name) => (
         <span
           className={
-            row.enabled || alert?.tone === "danger"
+            !dragged && (row.enabled || alert?.tone === "danger")
               ? "gap-row-line flex min-w-0 flex-1 flex-col"
               : "gap-row-line opacity-row-off flex min-w-0 flex-1 flex-col"
           }

@@ -165,6 +165,48 @@ func TestServeScansAtOnceForARefresh(t *testing.T) {
 	}
 }
 
+// TestServeRefreshesTheSetsAlone changes the sets and asks for a refresh of
+// them: the inventory that follows is the one before with the new sets, and
+// no scan runs. Sets that cannot be read are the scan's to report, and
+// after a scan that failed the refresh is a scan too.
+func TestServeRefreshesTheSetsAlone(t *testing.T) {
+	t.Parallel()
+	scans := 0
+	sets, broken := []scan.Set{{Name: "Writing"}}, error(nil)
+	var scanFails error
+	inventories := make(chan scan.Inventory, 3)
+	r := start(t, Options{
+		Scan: func(context.Context) (scan.Inventory, error) {
+			scans++
+			return scan.Inventory{Warnings: []string{"kept"}}, scanFails
+		},
+		Sets:      func(context.Context) ([]scan.Set, error) { return sets, broken },
+		Inventory: func(inv scan.Inventory) { inventories <- inv },
+	})
+	<-inventories
+	for range 2 { // the second changes nothing, and emits nothing
+		if counter, err := r.requests.RefreshSets(r.ctx); err != nil || counter != 2 {
+			t.Fatalf("the refresh answered %d, %v, want inventory 2", counter, err)
+		}
+	}
+	got := <-inventories
+	if len(got.Sets) != 1 || got.Sets[0].Name != "Writing" || len(got.Warnings) != 1 || got.ScanCounter != 2 {
+		t.Errorf("the inventory is %+v, want the first one with the set", got)
+	}
+	if scans != 1 {
+		t.Errorf("%d scans, want the initial one alone", scans)
+	}
+	broken = errors.New("not a sets file")
+	if _, err := r.requests.RefreshSets(r.ctx); err != nil || scans != 2 {
+		t.Errorf("sets that cannot be read: %v after %d scans, want the answer of a second one", err, scans)
+	}
+	broken, scanFails = nil, errors.New("git is missing")
+	_, _ = r.refresh()
+	if _, err := r.requests.RefreshSets(r.ctx); !errors.Is(err, scanFails) {
+		t.Errorf("after a scan that failed, the refresh answered %v, want a scan's %v", err, scanFails)
+	}
+}
+
 // TestServeSharesAScanAmongTheRefreshesThatWaited asks for three scans while
 // one runs: the three are answered by the one scan that follows it.
 func TestServeSharesAScanAmongTheRefreshesThatWaited(t *testing.T) {

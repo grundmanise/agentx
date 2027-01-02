@@ -1,6 +1,6 @@
 // Changes made outside the app reach the screen with no reload, through the real serve's watcher:
 // an edit to a library file, a skill folder added to an agent's folder, an agentx command run in a
-// shell, also while a skill is dragged, a whole skills folder renamed, and a link pointed elsewhere.
+// shell, also in the middle of a drag, a whole skills folder renamed, and a link pointed elsewhere.
 // Each is checked against `agentx scan --json`; the Edits not published banner appears with the edit
 // and goes once it is undone.
 import {
@@ -158,26 +158,34 @@ test("a skills folder renamed away and back shows its skills again with no reloa
   expect(journal(machine)).toEqual([]);
 });
 
-test("a set made while a skill is dragged moves the sidebar and leaves nothing in it hovered", async ({
-  machine,
-  page,
-}) => {
-  await page.goto("/#/skills");
-  await launchPassed(page);
-  const main = page.getByRole("navigation", { name: "Main" });
-  const hovered = main.locator(":is(a, button):hover");
+for (const [what, keys] of [
+  ["a skill is dragged", []],
+  ["a sweep picks skills", ["ControlOrMeta"]],
+] as const) {
+  test(`a set made while ${what} moves the sidebar and leaves nothing in it hovered`, async ({
+    machine,
+    page,
+  }) => {
+    await page.goto("/#/skills");
+    await launchPassed(page);
+    const main = page.getByRole("navigation", { name: "Main" });
+    const hovered = main.locator(":is(a, button):hover");
 
-  await row(page, "meeting-notes").hover();
-  await page.mouse.down();
-  await main.getByRole("link", { name: "MCPs" }).hover();
-  await main.getByRole("link", { name: "Agents" }).hover();
-  await agentx(machine, "set", "create", "--", "Reading");
-  await expect(main.getByRole("link", { name: "Reading" })).toBeVisible();
-  // WebKit looks again at what is under a still pointer 200 ms after a layout.
-  await setTimeout(400);
-  await expect(hovered).toHaveCount(0);
+    await row(page, "meeting-notes").hover();
+    await Promise.all(keys.map(async (key) => {
+        await page.keyboard.down(key);
+      }));
+    await page.mouse.down();
+    await main.getByRole("link", { name: "MCPs" }).hover();
+    await main.getByRole("link", { name: "Agents" }).hover();
+    await agentx(machine, "set", "create", "--", "Reading");
+    await expect(main.getByRole("link", { name: "Reading" })).toBeVisible();
+    // WebKit looks again at what is under a still pointer 200 ms after a layout.
+    await setTimeout(400);
+    await expect(hovered).toHaveCount(0);
 
-  await page.mouse.move(700, 20);
-  await page.mouse.up();
-  await expect(hovered).toHaveCount(0);
-});
+    await page.mouse.move(700, 20);
+    await page.mouse.up();
+    await expect(hovered).toHaveCount(0);
+  });
+}

@@ -35,7 +35,7 @@ import { agentx } from "#/store/runner.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
 
 /** The label of the Remove control for `row`: the runner's name for it. */
-export const removeLabel = (row: SkillRow) => `remove ${row.key}`;
+export const removeLabel = (row: Pick<SkillRow, "key">) => `remove ${row.key}`;
 
 /** The agents that still see the skill after Remove, through a link or a folder it leaves. */
 const Kept = ({ keeping }: { keeping: Configuration[] }) => {
@@ -63,7 +63,7 @@ const Origins = ({ origins }: { origins: string[] }) => {
 };
 
 /** What is lost with the skill: a skill only this machine holds, or edits not published. */
-const lossOf = (row: SkillRow, origins: string[]) => {
+export const lossOf = (row: SkillRow, origins: string[]) => {
   if (row.kind === "machine") {
     // The original folder stays, and the skill with it.
     return origins.length === 0
