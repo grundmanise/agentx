@@ -18,7 +18,8 @@ func ChecksPrompt(task string) string {
 		"- Write 4 to 6 checks, each one sentence of at most 12 words.\n" +
 		"- Each check passes or fails, and can be decided from the agent's final answer and the files it changed.\n" +
 		"- Check what an expert in this kind of work would expect of an excellent result: about half of the checks should be ones that an ordinary result fails.\n" +
-		"- Do not check for exact wording or for facts that you cannot know.\n\n" +
+		"- Do not check for exact wording or for facts that you cannot know.\n" +
+		"- Write no check that only matters in some cases, such as one about breaking changes when there may be none.\n\n" +
 		section("task", task)
 }
 

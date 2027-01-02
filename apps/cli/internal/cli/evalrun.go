@@ -358,22 +358,27 @@ func (e *runningEval) ask(ctx context.Context, job evals.Job, dir, prompt string
 	started := time.Now()
 	var out evals.Outcome
 	said := ""
-	res, err := proc.Run(ctx, proc.Command{Path: e.program, Args: e.agent.Args(job), Env: e.env, Dir: dir, Stdin: prompt, Deadline: wait}, func(stream string, text []byte) {
+	running, stop := context.WithCancel(ctx)
+	defer stop()
+	res, err := proc.Run(running, proc.Command{Path: e.program, Args: e.agent.Args(job), Env: e.env, Dir: dir, Stdin: prompt, Deadline: wait}, func(stream string, text []byte) {
 		if stream == proc.Stdout {
 			e.agent.Read(text, job, &out)
+			if out.Error != "" {
+				stop()
+			}
 		} else if line := strings.TrimSpace(string(text)); line != "" {
 			said = line
 		}
 	})
 	usage := evalUsage{Duration: time.Since(started).Milliseconds(), Tokens: out.Tokens, Cost: out.Cost}
 	switch {
-	case err != nil:
 	case ctx.Err() != nil:
 		err = ctx.Err()
-	case res.TimedOut:
-		err = fmt.Errorf("it took longer than %s", wait)
 	case out.Error != "":
 		err = errors.New(out.Error)
+	case err != nil:
+	case res.TimedOut:
+		err = fmt.Errorf("it took longer than %s", wait)
 	case !out.Finished && said != "":
 		err = errors.New(said)
 	case !out.Finished:

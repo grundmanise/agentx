@@ -53,10 +53,10 @@ test("runs an eval of a skill that is not installed, with the runs picked on the
   await field(page, "Runs").click();
   const runs = page.getByRole("dialog", { name: "Runs" });
   await expect(runs).toContainText("74%");
-  await expect(runs).toContainText("~$0.72");
+  await expect(runs).toContainText("~$0.69");
   await runs.getByRole("slider", { name: "Runs" }).press("ArrowRight");
   await expect(runs).toContainText("78%");
-  await expect(runs).toContainText("~$0.96");
+  await expect(runs).toContainText("~$0.92");
   await page.keyboard.press("Escape");
   await expect(field(page, "Runs")).toContainText("4 runs");
 

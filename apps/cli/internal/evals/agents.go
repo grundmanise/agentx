@@ -76,6 +76,9 @@ const claudeSettings = `{"autoMemoryEnabled":false,"disableAllHooks":true,` +
 	`"claudeMdExcludes":["**/CLAUDE.md","**/CLAUDE.local.md","**/.claude/rules/**"],` +
 	`"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false}}`
 
+// claudeMode is the permission mode of a run: it edits files without asking.
+const claudeMode = "acceptEdits"
+
 func claudeArgs(j Job) []string {
 	args := []string{"-p", "--output-format", "stream-json", "--verbose", "--no-session-persistence",
 		"--setting-sources", "project", "--strict-mcp-config"}
@@ -83,7 +86,7 @@ func claudeArgs(j Job) []string {
 		args = append(args, "--tools", "", "--json-schema", j.Schema,
 			"--settings", `{"autoMemoryEnabled":false,"disableAllHooks":true}`)
 	} else {
-		args = append(args, "--tools", claudeTools, "--permission-mode", "acceptEdits",
+		args = append(args, "--tools", claudeTools, "--permission-mode", claudeMode,
 			"--allowedTools", "Skill,WebFetch,WebSearch", "--settings", claudeSettings)
 	}
 	if j.Model != "" {
@@ -98,6 +101,7 @@ func claudeArgs(j Job) []string {
 func readClaude(line []byte, j Job, o *Outcome) {
 	var ev struct {
 		Type    string `json:"type"`
+		Mode    string `json:"permissionMode"`
 		Message struct {
 			Model   string `json:"model"`
 			Content []struct {
@@ -126,6 +130,10 @@ func readClaude(line []byte, j Job, o *Outcome) {
 		return
 	}
 	switch ev.Type {
+	case "system":
+		if j.Schema == "" && ev.Mode != "" && ev.Mode != claudeMode {
+			o.Error = "Claude Code is not allowed to edit files here: its permission mode is " + ev.Mode
+		}
 	case "assistant":
 		if o.Model == "" && !strings.HasPrefix(ev.Message.Model, "<") {
 			o.Model = ev.Message.Model

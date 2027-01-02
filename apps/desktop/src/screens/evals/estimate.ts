@@ -11,8 +11,8 @@ interface Typical {
 }
 
 const DEFAULTS: { run: Typical; grading: Typical } = {
-  grading: { cost: 0.04, ms: 20_000, tokens: 15_000 },
-  run: { cost: 0.1, ms: 60_000, tokens: 30_000 },
+  grading: { cost: 0.05, ms: 20_000, tokens: 20_000 },
+  run: { cost: 0.09, ms: 30_000, tokens: 100_000 },
 };
 
 /** The agents whose command line tool says what a run cost. */

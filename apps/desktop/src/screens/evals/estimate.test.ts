@@ -49,13 +49,13 @@ test("estimates from the evals of the same setup, else of the agent, else from t
   const evals = [past("opus", 0.2), past("sonnet", 0.4)];
   assert.equal(cost(evals), "0.50");
   assert.equal(cost(evals, { ...setup, effort: "high" }), "0.70");
-  assert.equal(cost([]), "0.24");
+  assert.equal(cost([]), "0.23");
 });
 
 test("has no cost for an agent that does not say it", () => {
   const { cost: none, tokens } = estimate([], { ...setup, agent: "codex" }, 1);
   assert.equal(none, undefined);
-  assert.equal(tokens, 75_000);
+  assert.equal(tokens, 220_000);
 });
 
 test("takes more with each run", () => {

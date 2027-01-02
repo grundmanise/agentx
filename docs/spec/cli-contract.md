@@ -1415,7 +1415,7 @@ An eval gives an agent one prompt several times with a skill and as many times w
 
 **Confidence.** Each run counts as one trial. The true score of a side is taken as Beta(1 + passes, 1 + failures), where passes is the sum of its runs' scores, and the confidence is the chance that the better side is the better one: 0.5 is a coin toss.
 
-**Failures.** A run that fails is a warning, and counts on neither side. An eval with no graded run on one side is exit code 6, with the agent's own words. An agent with no command line tool in `PATH`, and an id no eval has, are exit code 5. No prompt, or `--runs` outside 1 to 10, is exit code 1.
+**Failures.** A run that fails is a warning, and counts on neither side. A run of Claude Code that starts in another permission mode than `acceptEdits`, as it does in a session that is held to fewer permissions, is stopped and fails: it could not edit files. An eval with no graded run on one side is exit code 6, with the agent's own words. An agent with no command line tool in `PATH`, and an id no eval has, are exit code 5. No prompt, or `--runs` outside 1 to 10, is exit code 1.
 
 ## Snapshots
 

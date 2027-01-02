@@ -50,13 +50,16 @@ func TestReadAgents(t *testing.T) {
 		lines       string
 		want        Outcome
 	}{
-		{"a run of Claude Code", "claude-code", Job{Skill: "pdf"}, `{"type":"system","subtype":"init"}
+		{"a run of Claude Code", "claude-code", Job{Skill: "pdf"}, `{"type":"system","subtype":"init","permissionMode":"acceptEdits"}
 {"type":"user","message":{"role":"user","content":"text"}}
 {"type":"assistant","message":{"model":"claude-x","content":[{"type":"tool_use","name":"Skill","input":{"skill":"pdf"}}]}}
 {"type":"result","is_error":false,"result":"Done","total_cost_usd":0.25,"usage":{"input_tokens":1,"cache_creation_input_tokens":20,"cache_read_input_tokens":300,"output_tokens":4000}}
 `, Outcome{Answer: "Done", Model: "claude-x", SkillUsed: true, Tokens: 4321, Cost: &cost, Finished: true}},
 		{"another skill is not the skill", "claude-code", Job{Skill: "pdf"}, `{"type":"assistant","message":{"model":"claude-x","content":[{"type":"tool_use","name":"Skill","input":{"skill":"docx"}}]}}
 `, Outcome{Model: "claude-x"}},
+		{"Claude Code may not edit files", "claude-code", Job{}, `{"type":"system","subtype":"init","permissionMode":"default"}`,
+			Outcome{Error: "Claude Code is not allowed to edit files here: its permission mode is default"}},
+		{"a grader edits nothing", "claude-code", Job{Schema: "{}"}, `{"type":"system","subtype":"init","permissionMode":"default"}`, Outcome{}},
 		{"Claude Code is not signed in", "claude-code", Job{}, `{"type":"assistant","message":{"model":"<synthetic>","content":[{"type":"text","text":"Not logged in"}]}}
 {"type":"result","is_error":true,"result":"Not logged in"}
 `, Outcome{Answer: "Not logged in", Error: "Not logged in", Finished: true}},
