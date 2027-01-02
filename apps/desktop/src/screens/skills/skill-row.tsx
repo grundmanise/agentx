@@ -102,7 +102,9 @@ const SkillRowView = ({
     row.hasUpdate ? "Update" : "",
     alert?.title ?? "",
     markdownText(row.description),
-    tags ? row.sets.map((set) => set.name).join(", ") : "",
+    ...(tags ? row.sets : []).map(({ disabled, name }) =>
+      disabled === true ? `${name}, disabled` : name
+    ),
   ]
     .filter((part) => part !== "")
     .join(". ");
@@ -125,47 +127,55 @@ const SkillRowView = ({
       {(name) => (
         <span
           className={
-            !dragged && (row.enabled || alert?.tone === "danger")
-              ? "gap-row-line flex min-w-0 flex-1 flex-col"
-              : "gap-row-line opacity-row-off flex min-w-0 flex-1 flex-col"
+            dragged
+              ? "gap-row-line opacity-row-off flex min-w-0 flex-1 flex-col"
+              : "gap-row-line flex min-w-0 flex-1 flex-col"
           }
         >
-          <span className="gap-row-inline flex h-5 items-center">
-            {name}
-            {row.modified && (
-              <span
-                title="Edited locally"
-                className="text-row-edited relative flex flex-none"
-              >
-                <PencilIcon size="xs" />
-              </span>
-            )}
-            {row.hasUpdate && <Badge tone="update">Update</Badge>}
-            {alert !== undefined && (
-              <span
-                aria-label={alert.title}
-                title={alert.title}
-                className={alertTones[alert.tone]}
-              >
-                <AlertTriangleIcon size="xs" />
-              </span>
-            )}
-            <span className="flex-1" />
-            {shown.length > 0 && (
-              <span className="relative flex flex-none">
-                <LogoStack
-                  clients={shown}
-                  size={20}
-                  hidden={clients.slice(MAX_LOGOS)}
-                />
+          <span
+            className={
+              dragged || row.enabled || alert?.tone === "danger"
+                ? "gap-row-line flex min-w-0 flex-col"
+                : "gap-row-line opacity-row-off flex min-w-0 flex-col"
+            }
+          >
+            <span className="gap-row-inline flex h-5 items-center">
+              {name}
+              {row.modified && (
+                <span
+                  title="Edited locally"
+                  className="text-row-edited relative flex flex-none"
+                >
+                  <PencilIcon size="xs" />
+                </span>
+              )}
+              {row.hasUpdate && <Badge tone="update">Update</Badge>}
+              {alert !== undefined && (
+                <span
+                  aria-label={alert.title}
+                  title={alert.title}
+                  className={alertTones[alert.tone]}
+                >
+                  <AlertTriangleIcon size="xs" />
+                </span>
+              )}
+              <span className="flex-1" />
+              {shown.length > 0 && (
+                <span className="relative flex flex-none">
+                  <LogoStack
+                    clients={shown}
+                    size={20}
+                    hidden={clients.slice(MAX_LOGOS)}
+                  />
+                </span>
+              )}
+            </span>
+            {row.description !== "" && (
+              <span className="type-row-desc text-row-desc truncate">
+                <InlineMarkdown text={row.description} />
               </span>
             )}
           </span>
-          {row.description !== "" && (
-            <span className="type-row-desc text-row-desc truncate">
-              <InlineMarkdown text={row.description} />
-            </span>
-          )}
           {tags && row.sets.length > 0 && <RowSets sets={row.sets} />}
         </span>
       )}

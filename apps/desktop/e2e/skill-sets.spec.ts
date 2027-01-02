@@ -60,7 +60,10 @@ const openSkills = async (cli: MockCli, page: Page, route = "/#/skills") => {
 
 let scans = 1;
 
-/** Lets `args` run, and answers the refresh of the sets that follows with them as `after` has them. */
+/**
+ * Lets `args` run, and answers the refresh that follows with the sets as `after` has them: a scan
+ * after `set disable` and `set enable`, which move skills, and the sets alone after the others.
+ */
 const change = async (
   cli: MockCli,
   args: string[],
@@ -82,7 +85,9 @@ const change = async (
   const before = cli.serveRequests.length;
   await act();
   await expect.poll(() => cli.serveRequests.length).toBeGreaterThan(before);
-  expect(cli.serveRequests.at(-1)).toContain('"only":"sets"');
+  expect((cli.serveRequests.at(-1) ?? "").includes('"only":"sets"')).toBe(
+    args[1] !== "disable" && args[1] !== "enable"
+  );
   scans += 1;
   await cli.serveEmit([
     { ...inventory, scan_counter: scans, sets: after },
@@ -338,6 +343,74 @@ test("the menu renames the open set, which stays open, and Undo makes a deleted 
   await expect(title(page, "Clients")).toBeVisible();
 });
 
+test("the button by an open set disables it, and the set's menu in the sidebar enables it again", async ({
+  cli,
+  page,
+}) => {
+  await openSkills(cli, page, "/#/skills?set=Client+work");
+  const off = { ...clientWork, disabled: true };
+  await change(
+    cli,
+    ["set", "disable", "--", "Client work"],
+    [off, writing],
+    async () => {
+      await page.getByRole("button", { exact: true, name: "Disable" }).click();
+    }
+  );
+  await expect(toasts(page)).toContainText("Disabled Client work");
+  await expect(
+    page.getByRole("button", { exact: true, name: "Enable" })
+  ).toBeVisible();
+  await expect(setItem(page, "Client work")).toHaveAccessibleDescription(
+    "Disabled"
+  );
+
+  await setItem(page, "Client work").click({ button: "right" });
+  await change(cli, ["set", "enable", "--", "Client work"], sets, async () => {
+    await page.getByRole("menuitem", { name: "Enable set" }).click();
+  });
+  await expect(toasts(page)).toContainText("Enabled Client work");
+  await expect(
+    page.getByRole("button", { exact: true, name: "Disable" })
+  ).toBeVisible();
+});
+
+test("Undo makes a deleted set that was disabled again, disabled", async ({
+  cli,
+  page,
+}) => {
+  await openSkills(cli, page);
+  const off = { ...writing, disabled: true };
+  scans += 1;
+  await cli.serveEmit([
+    { ...inventory, scan_counter: scans, sets: [clientWork, off] },
+  ]);
+  await setItem(page, "Writing").click({ button: "right" });
+  await change(
+    cli,
+    ["set", "delete", "--", "Writing"],
+    [clientWork],
+    async () => {
+      await page.getByRole("menuitem", { name: "Delete set" }).click();
+    }
+  );
+  await expect(toasts(page)).toContainText(
+    "Deleted Writing. Its skills stay disabled."
+  );
+  await change(
+    cli,
+    ["set", "create", "--color", "red", "--disabled", "--", "Writing", LETTERS],
+    [clientWork, off],
+    async () => {
+      await toasts(page).getByRole("button", { name: "Undo" }).click();
+    }
+  );
+  await expect(setItem(page, "Writing")).toHaveAccessibleDescription(
+    "Disabled"
+  );
+  await expect(list(page).getByTitle("Writing, disabled")).toBeVisible();
+});
+
 test("a set is renamed by a double click on it in the sidebar", async ({
   cli,
   page,
@@ -425,7 +498,11 @@ test("a right-click on a set in the sidebar opens its menu, and opens no set", a
   await openSkills(cli, page);
   await setItem(page, "Writing").click({ button: "right" });
   const menu = page.getByRole("menu");
-  await expect(menu.getByRole("menuitem")).toHaveText(["Rename", "Delete set"]);
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Rename",
+    "Disable set",
+    "Delete set",
+  ]);
   await expect(menu.getByRole("menuitemradio", { name: "Red" })).toBeChecked();
   await expect(title(page, "Skills")).toBeVisible();
 

@@ -5,6 +5,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { cn } from "#/lib/utils.ts";
 
 /** How many of a skill's sets its row shows before "+n". */
 const MAX_TAGS = 3;
@@ -17,8 +18,8 @@ export const RowSets = ({ sets }: { sets: SkillSet[] }) => {
   const hidden = sets.slice(MAX_TAGS);
   return (
     <span className="gap-row-tags pt-row-tags-top flex min-w-0 items-center">
-      {sets.slice(0, MAX_TAGS).map(({ color, name }) => (
-        <SetTag key={name} color={color} name={name} />
+      {sets.slice(0, MAX_TAGS).map(({ color, disabled, name }) => (
+        <SetTag key={name} color={color} name={name} off={disabled} />
       ))}
       {hidden.length > 0 && (
         <Tooltip>
@@ -29,9 +30,15 @@ export const RowSets = ({ sets }: { sets: SkillSet[] }) => {
           </TooltipTrigger>
           <TooltipContent>
             <span className="flex flex-col gap-1">
-              {hidden.map(({ color, name }) => (
-                <span key={name} className="flex items-center gap-1.5">
-                  <SetDot color={color} size="sm" />
+              {hidden.map(({ color, disabled, name }) => (
+                <span
+                  key={name}
+                  className={cn(
+                    "flex items-center gap-1.5",
+                    disabled === true && "text-set-off-text"
+                  )}
+                >
+                  <SetDot color={color} off={disabled} size="sm" />
                   {name}
                 </span>
               ))}

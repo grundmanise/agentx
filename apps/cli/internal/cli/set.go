@@ -22,6 +22,12 @@ type setEvent struct {
 	Name   string          `json:"name"`
 	Color  string          `json:"color"`
 	Skills []home.SetSkill `json:"skills"`
+	// Disabled is set while the set is disabled, see set disable.
+	Disabled bool `json:"disabled,omitempty"`
+}
+
+func newSetEvent(s home.Set) setEvent {
+	return setEvent{event: newEvent("set"), Name: s.Name, Color: s.Color, Skills: s.Skills, Disabled: s.Disabled}
 }
 
 func newSetCommand(inv *invocation) *cobra.Command {
@@ -82,6 +88,7 @@ func newSetCommand(inv *invocation) *cobra.Command {
 		Example: examples(`agentx set remove "Client work" pdf`, "take a skill out of the set"),
 		RunE:    func(cmd *cobra.Command, args []string) error { return inv.setRemove(cmd.Context(), args[0], args[1:]) },
 	})
+	cmd.AddCommand(newSetDisableCommand(inv), newSetEnableCommand(inv))
 	return cmd
 }
 
@@ -91,6 +98,7 @@ const setSkillHelp = "<skill> is the name of a skill in the library, <plugin>:<s
 
 func newSetCreateCommand(inv *invocation) *cobra.Command {
 	var color string
+	var disabled bool
 	cmd := &cobra.Command{
 		Use:         "create <name> [<skill>...]",
 		Short:       "Make a set, with the skills given",
@@ -108,10 +116,11 @@ func newSetCreateCommand(inv *invocation) *cobra.Command {
 					return err
 				}
 			}
-			return inv.setCreate(cmd.Context(), args[0], args[1:], color)
+			return inv.setCreate(cmd.Context(), args[0], args[1:], color, disabled)
 		},
 	}
 	cmd.Flags().StringVar(&color, "color", "", "the color: "+strings.Join(home.SetColors, ", ")+"; left out, one no other set has")
+	cmd.Flags().BoolVar(&disabled, "disabled", false, "make it a disabled set; its skills stay where they are")
 	return cmd
 }
 
@@ -196,11 +205,17 @@ func setCalled(sets []home.Set, name string) int {
 // loadSets reads the sets file, turning one that cannot be read into exit
 // code 10.
 func (inv *invocation) loadSets() ([]home.Set, error) {
-	sets, err := home.LoadSets(inv.dirs.Home)
+	f, err := inv.loadSetsFile()
+	return f.Sets, err
+}
+
+// loadSetsFile is loadSets with the disabled skills.
+func (inv *invocation) loadSetsFile() (home.SetsFile, error) {
+	f, err := home.LoadSetsFile(inv.dirs.Home)
 	if err != nil {
-		return nil, fail(exitInternal, err.Error(), "")
+		return home.SetsFile{}, fail(exitInternal, err.Error(), "")
 	}
-	return sets, nil
+	return f, nil
 }
 
 // changeSets runs change over the sets under the lock and writes what it
@@ -208,14 +223,16 @@ func (inv *invocation) loadSets() ([]home.Set, error) {
 // written, and nothing watching agentx home rescans.
 func (inv *invocation) changeSets(ctx context.Context, change func(sets []home.Set) ([]home.Set, error)) error {
 	return home.MutateQuiet(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
-		sets, err := inv.loadSets()
+		f, err := inv.loadSetsFile()
 		if err != nil {
 			return err
 		}
-		if sets, err = change(sets); err != nil || sets == nil {
+		sets, err := change(f.Sets)
+		if err != nil || sets == nil {
 			return err
 		}
-		if err := home.SaveSets(inv.dirs.Home, sets); err != nil {
+		f.Sets = sets
+		if err := home.SaveSets(inv.dirs.Home, f); err != nil {
 			return err
 		}
 		return home.BumpVersion(inv.dirs.Home)
@@ -253,7 +270,7 @@ func setTaken(set home.Set) error {
 // reportSet emits the event of a set a command changed or found as it was
 // asked to be, and confirms it with line.
 func (inv *invocation) reportSet(set home.Set, line string) {
-	inv.out.emit(setEvent{event: newEvent("set"), Name: set.Name, Color: set.Color, Skills: set.Skills})
+	inv.out.emit(newSetEvent(set))
 	inv.summary = line
 	inv.out.done(line)
 }
@@ -265,7 +282,7 @@ func (inv *invocation) setList(ctx context.Context) error {
 	}
 	out := inv.out
 	for _, s := range sets {
-		out.emit(setEvent{event: newEvent("set"), Name: s.Name, Color: s.Color, Skills: s.Skills})
+		out.emit(newSetEvent(s))
 	}
 	if out.json {
 		return nil
@@ -288,13 +305,17 @@ func (inv *invocation) setList(ctx context.Context) error {
 			}
 		}
 		slices.Sort(names)
-		t.add(c(sanitised(s.Name), heading), c(s.Color, muted), c(plural(len(names), "skill"), noteStyle), c(strings.Join(names, ", "), plain))
+		count := plural(len(names), "skill")
+		if s.Disabled {
+			count += ", disabled"
+		}
+		t.add(c(sanitised(s.Name), heading), c(s.Color, muted), c(count, noteStyle), c(strings.Join(names, ", "), plain))
 	}
 	out.render(t, "")
 	return nil
 }
 
-func (inv *invocation) setCreate(ctx context.Context, name string, args []string, color string) error {
+func (inv *invocation) setCreate(ctx context.Context, name string, args []string, color string, disabled bool) error {
 	name, err := validSetName(name)
 	if err != nil {
 		return err
@@ -303,7 +324,7 @@ func (inv *invocation) setCreate(ctx context.Context, name string, args []string
 	if err != nil {
 		return err
 	}
-	set := home.Set{Name: name, Color: color, Skills: skills}
+	set := home.Set{Name: name, Color: color, Skills: skills, Disabled: disabled}
 	err = inv.changeSets(ctx, func(sets []home.Set) ([]home.Set, error) {
 		if i := setCalled(sets, name); i >= 0 {
 			return nil, setTaken(sets[i])
@@ -366,7 +387,11 @@ func (inv *invocation) setDelete(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	inv.reportSet(set, "deleted "+sanitised(set.Name)+"; its skills stay")
+	line := "deleted " + sanitised(set.Name) + "; its skills stay"
+	if set.Disabled {
+		line += " disabled"
+	}
+	inv.reportSet(set, line)
 	return nil
 }
 

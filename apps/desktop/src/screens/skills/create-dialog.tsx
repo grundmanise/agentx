@@ -34,6 +34,7 @@ import {
   SKILL_NAME_RULE,
   typedSkillName,
 } from "#/lib/skill-name.ts";
+import { cn } from "#/lib/utils.ts";
 import { openSkill } from "#/screens/skills/open.ts";
 import { useOpenSet, useSets } from "#/screens/skills/sets.ts";
 import { asOneUpdate, withUpdate } from "#/store/feed.ts";
@@ -127,7 +128,7 @@ const SetChoices = ({
         Sets
       </legend>
       <div className="max-h-set-choices flex flex-wrap gap-1 overflow-y-auto">
-        {sets.map(({ color, name }) => (
+        {sets.map(({ color, disabled, name }) => (
           <Toggle
             key={name}
             kind="choice-pill"
@@ -140,8 +141,15 @@ const SetChoices = ({
               );
             }}
           >
-            <SetDot color={color} size="md" />
-            <span className="max-w-set-choice truncate">{name}</span>
+            <SetDot color={color} off={disabled} size="md" />
+            <span
+              className={cn(
+                "max-w-set-choice truncate",
+                disabled === true && "text-set-off-text"
+              )}
+            >
+              {name}
+            </span>
           </Toggle>
         ))}
       </div>

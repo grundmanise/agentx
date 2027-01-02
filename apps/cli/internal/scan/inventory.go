@@ -237,6 +237,9 @@ type Set struct {
 	Name   string   `json:"name"`
 	Color  string   `json:"color"`
 	Skills []string `json:"skills"`
+	// Disabled is set while the set is disabled: agentx took its skills
+	// out of the configurations, and puts them back when it is enabled.
+	Disabled bool `json:"disabled,omitempty"`
 }
 
 // Adoptable is what one other tool installed on this machine from one

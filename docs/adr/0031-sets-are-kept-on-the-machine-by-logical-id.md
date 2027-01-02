@@ -15,6 +15,7 @@ A library of many skills needs a way to group the ones that belong together. The
 - A skill that leaves the machine keeps its place in its sets, and a reader shows only the skills that are there. Installing the skill again puts it back where it was.
 - A command that gives a skill another logical id, while the user would call it the same skill, moves its memberships in the same journaled mutation: a rename, a fork in its place, an import, an install that takes the place of a folder or a copy that was the skill, and a new machine id. A fork beside its source is another skill and starts in no set.
 - A set's name is its identity, whatever its case. Its color is one of a closed list, by name; what a name looks like is the reader's.
+- A set can be disabled: its library skills leave every configuration, and enabling it puts each one back where it was. Where each was is recorded once per skill beside the sets, so a skill in two disabled sets is back once either is enabled, and a deleted set takes no record with it. Whether the set is disabled is recorded too: it cannot be told from the placements, since a copy with edits stays and a skill can be placed again by itself.
 - `agentx set` reads and changes them, and an inventory lists them under `sets`.
 
 ## Why
