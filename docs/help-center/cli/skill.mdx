@@ -918,6 +918,12 @@ warning: kiro-cli's copy of pdf was different from the library; removing it dele
 
 Take a copy of anything you want to keep before removing it.
 
+If a client's skills folder is a link to the library, the client reads the library's own folder. Removing the skill from that client keeps the folder, and agentx warns you:
+
+```text
+warning: /home/me/.kiro/skills/pdf is the library's own folder of pdf and was kept; kiro-cli still sees it
+```
+
 ### Remove a skill from Universal
 
 To turn a skill off for every [universal client](#universal) and keep it on the machine, remove it from Universal:
