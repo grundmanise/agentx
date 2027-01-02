@@ -52,7 +52,7 @@ const SetOption = ({
     <span
       className={cn(
         "type-secondary text-text-primary min-w-0 truncate",
-        set.disabled === true && "text-text-disabled"
+        set.disabled === true && "text-set-off-text"
       )}
     >
       {set.name}

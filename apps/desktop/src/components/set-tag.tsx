@@ -67,7 +67,7 @@ export const SetPill = ({
 }: Tracked & {
   color: SetColor;
   name: string;
-  /** Whether the set is disabled: its dot is a ring and its name is in `text.disabled`. */
+  /** Whether the set is disabled: its dot is a ring and its name is in `set.off-text`. */
   off?: boolean;
   /** 20px high on a row, 22 in the detail header, as every pill. */
   size: "row" | "detail";
@@ -84,9 +84,7 @@ export const SetPill = ({
       className="rounded-pill flex min-w-0 items-center gap-1.5 px-2"
     >
       <SetDot color={color} off={off} size="sm" />
-      <span className={cn("truncate", off && "text-text-disabled")}>
-        {name}
-      </span>
+      <span className={cn("truncate", off && "text-set-off-text")}>{name}</span>
     </button>
     {onRemove && (
       <button

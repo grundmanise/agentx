@@ -26,7 +26,7 @@ const navItemVariants = cva(
         true: "bg-shell-nav-active-bg",
       },
       nested: { false: "h-nav", true: "h-8" },
-      off: { false: "", true: "text-text-disabled" },
+      off: { false: "", true: "text-set-off-text" },
       // What is dragged is over the item: letting go drops it there.
       over: {
         false: "",
@@ -79,7 +79,7 @@ export const NavLink = ({
   to: string;
   active: boolean;
   end?: ReactNode;
-  /** Whether what it opens is disabled: its text is in `text.disabled` until it is pointed at. */
+  /** Whether what it opens is disabled: its text is in `set.off-text` until it is pointed at. */
   off?: boolean;
   onDoubleClick?: () => void;
 }) => {
@@ -145,7 +145,7 @@ export const NavCount = ({
     <span
       className={
         off
-          ? "type-technical-sm text-text-disabled"
+          ? "type-technical-sm text-set-off-text"
           : "type-technical-sm text-shell-nav-count"
       }
     >

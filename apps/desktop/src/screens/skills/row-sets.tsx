@@ -52,7 +52,7 @@ export const RowSets = ({
                   key={name}
                   className={cn(
                     "flex items-center gap-1.5",
-                    disabled === true && "text-text-disabled"
+                    disabled === true && "text-set-off-text"
                   )}
                 >
                   <SetDot color={color} off={disabled} size="sm" />

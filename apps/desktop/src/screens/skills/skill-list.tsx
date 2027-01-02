@@ -1042,10 +1042,7 @@ const Title = ({ set }: { set: SkillSet | undefined }) =>
         <SetDot color={set.color} off={set.disabled} size="lg" />
       </span>
       <span
-        className={cn(
-          "truncate",
-          set.disabled === true && "text-text-disabled"
-        )}
+        className={cn("truncate", set.disabled === true && "text-set-off-text")}
       >
         {set.name}
       </span>

@@ -145,7 +145,7 @@ const SetChoices = ({
             <span
               className={cn(
                 "max-w-set-choice truncate",
-                disabled === true && "text-text-disabled"
+                disabled === true && "text-set-off-text"
               )}
             >
               {name}
