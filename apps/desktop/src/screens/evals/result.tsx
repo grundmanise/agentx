@@ -140,7 +140,8 @@ const usageLine = (
     ? []
     : [
         {
-          better: betterOf(on, off, false),
+          better:
+            format(on) === format(off) ? undefined : betterOf(on, off, false),
           name,
           off: format(off),
           on: format(on),

@@ -28,7 +28,7 @@ const byName = (a: EvalSkill, b: EvalSkill) =>
 export const installedSkills = (rows: SkillRow[]): EvalSkill[] =>
   sorted(
     rows
-      .filter((row) => row.kind !== "disk")
+      .filter((row) => row.kind !== "disk" || row.entry !== undefined)
       .flatMap((row) => {
         const arg = showArgsOf(row)?.[0];
         return arg === undefined

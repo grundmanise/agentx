@@ -108,9 +108,9 @@ test("shows the answers of a run, and removes an eval", async ({
   cli,
   page,
 }) => {
-  await openEvals(cli, page, [listed(releaseNotes), listed(frontendDesign)]);
   cli.register(["eval", "show", "eval-2"], { events: [frontendDesign] });
   cli.register(["eval", "show", "eval-1"], { events: [releaseNotes] });
+  await openEvals(cli, page, [listed(releaseNotes), listed(frontendDesign)]);
   const list = page.getByRole("region", { name: "Evals list" });
   await list.getByRole("button", { name: "release-notes" }).click();
   await page.getByRole("radio", { name: "Run 3" }).click();
