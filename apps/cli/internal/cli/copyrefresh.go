@@ -27,7 +27,8 @@ import (
 //     for byte, skipped and named with the warning a placement gives a copy
 //     it keeps, see keepCopy.
 //
-// A path that holds no copy at all, nothing or a link, has no content of
+// A path that holds no copy at all, nothing, a link or the library
+// directory itself, see isLibraryDirectory, has no content of
 // agentx's to refresh and is left as it is; the drift of the skill says
 // what it is. A copy this machine cannot read or cannot stage a new one
 // beside is skipped and left as it is, with a warning of its own, see
@@ -76,7 +77,7 @@ func (inv *invocation) refreshCopy(ctx context.Context, m *home.Mutation, gitDir
 		inv.skipRefresh(done, place, err)
 		return false
 	}
-	if !home.IsDir(state) {
+	if !home.IsDir(state) || isLibraryDirectory(place, inv.libraryPath(name)) {
 		return false
 	}
 	tree, err := treeid.Read(place)
