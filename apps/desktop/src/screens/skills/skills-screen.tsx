@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { useRouteAgent } from "#/lib/agent-route.ts";
+import { useMultiSelect } from "#/lib/multi-select.ts";
 import { useRouteKey } from "#/lib/route-key.ts";
 import { AdoptReplaceConfirm } from "#/screens/skills/actions.tsx";
 import { ForkDialogs } from "#/screens/skills/fork-dialog.tsx";
@@ -26,9 +27,7 @@ import { useSkillsView } from "#/screens/skills/view.ts";
 import { useStartup } from "#/startup/startup.ts";
 import { useAppStore } from "#/store/store.ts";
 
-const noKeys: ReadonlySet<string> = new Set<string>();
-
-const keysOf = (rows: SkillRow[]) => new Set(rows.map((row) => row.key));
+const keysOf = (rows: SkillRow[]) => rows.map((row) => row.key);
 
 /** What the detail pane says when no skill is selected; the list of an empty set says it alone. */
 const emptyDetail = (allRows: SkillRow[], rows: SkillRow[]) => {
@@ -71,7 +70,8 @@ const inField = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.closest("input, textarea, [contenteditable=true], [role=dialog]") !==
     null ||
-    document.querySelector("[role=dialog], [role=menu]") !== null);
+    document.querySelector("[role=dialog], [role=alertdialog], [role=menu]") !==
+      null);
 
 /**
  * The Skills screen: every skill on the machine in one list grouped by where it comes from, and
@@ -93,14 +93,12 @@ export const SkillsScreen = () => {
   // those of every skill while a set shows. Each set opens afresh, with nothing picked.
   const all = useSkillsView();
   const inSet = useSkillsView();
-  const [picked, setPicked] = useState<ReadonlySet<string>>(noKeys);
   const [shownSet, setShownSet] = useState(set?.name);
   if (set?.name !== shownSet) {
     setShownSet(set?.name);
     inSet.reset(
       rows.filter((row) => row.group === GROUP_PLUGINS).map(subgroupKey)
     );
-    setPicked(noKeys);
   }
   const {
     collapsed,
@@ -176,6 +174,12 @@ export const SkillsScreen = () => {
   const current = useRef(selected?.key);
   const requested = useRef<string[]>([]);
   const selectedKey = selected?.key;
+  const selection = useMultiSelect({
+    all: keysOf(rows),
+    of: set?.name,
+    open: selectedKey,
+    order: keysOf(flat.filter((row) => !inCollapsed(row, sections))),
+  });
   useEffect(() => {
     const at =
       selectedKey === undefined ? -1 : requested.current.indexOf(selectedKey);
@@ -189,20 +193,30 @@ export const SkillsScreen = () => {
   // The skill shown, selected again, is no step of the history; `inPlace`, the one shown is gone.
   const select = (row: SkillRow, inPlace = false) => {
     const replace = inPlace || row.key === current.current;
-    setPicked(noKeys);
+    selection.clear(row.key);
     current.current = row.key;
     requested.current = [...requested.current, row.key];
     void navigate(skillPath(row.key, set?.name), { replace });
   };
 
-  // A skill that left the list is picked no longer.
-  const chosen = rows.filter((row) => picked.has(row.key));
-  const pick = (row: SkillRow) => {
-    const next = keysOf(chosen);
-    if (!next.delete(row.key)) {
-      next.add(row.key);
+  // The open skill, removed with others or alone, gives its place to the next that stays, or to the
+  // one before when none follows.
+  const leaveRemoved = (gone: ReadonlySet<string>) => {
+    if (selectedKey === undefined || !gone.has(selectedKey)) {
+      return;
     }
-    setPicked(next);
+    const left = flat.filter(
+      (row) => row.key === selectedKey || !gone.has(row.key)
+    );
+    const at = left.findIndex((row) => row.key === selectedKey);
+    const next =
+      at === -1
+        ? undefined
+        : (nextShown(left, at, 1, sections) ??
+          nextShown(left, at, -1, sections));
+    if (next !== undefined) {
+      select(next, true);
+    }
   };
 
   // j/k and the arrows move the selection through the visible rows, in group order, past the
@@ -241,9 +255,9 @@ export const SkillsScreen = () => {
         order={order}
         onOrder={setOrder}
         selectedKey={selected?.key}
-        picked={keysOf(chosen)}
+        selection={selection}
         onSelect={select}
-        onPick={pick}
+        onRemoved={leaveRemoved}
         collapse={sections}
         onToggleGroup={toggleCollapsed}
         onToggle={toggleExpanded}
@@ -265,15 +279,7 @@ export const SkillsScreen = () => {
             sameName={selected.sameName ?? []}
             configurations={configurations}
             onRemoved={() => {
-              const at = flat.findIndex((r) => r.key === selected.key);
-              const next =
-                at === -1
-                  ? undefined
-                  : (nextShown(flat, at, 1, sections) ??
-                    nextShown(flat, at, -1, sections));
-              if (next !== undefined) {
-                select(next, true);
-              }
+              leaveRemoved(new Set([selected.key]));
             }}
           />
         )}

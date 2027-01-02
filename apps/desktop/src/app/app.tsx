@@ -28,7 +28,7 @@ import { PlaceholderScreen } from "#/screens/placeholder.tsx";
 import { PluginsScreen } from "#/screens/plugins/plugins-screen.tsx";
 import { ServersScreen } from "#/screens/servers/servers-screen.tsx";
 import { SettingsScreen } from "#/screens/settings/settings-screen.tsx";
-import { DragLabel } from "#/screens/skills/drag-label.tsx";
+import { DragStack } from "#/screens/skills/drag-stack.tsx";
 import { SkillsScreen } from "#/screens/skills/skills-screen.tsx";
 import { SourcesScreen } from "#/screens/sources/sources-screen.tsx";
 import { launch, useStartup } from "#/startup/startup.ts";
@@ -195,7 +195,7 @@ export const App = () => {
           </main>
         </div>
       </Activity>
-      <DragLabel />
+      <DragStack />
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <ChecksDialog />
       <ActivityLogSheet />
