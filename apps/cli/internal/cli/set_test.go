@@ -376,7 +376,7 @@ func TestSetDisableKeepsTheLibrary(t *testing.T) {
 	}
 	edited := filepath.Join(h.library, "alpha", "notes.md")
 	writeFile(t, edited, "mine")
-	contains(t, "disable", h.mustRun("set", "disable", "Writing").stderr, "cortex reads alpha from the library itself, so it still sees it")
+	contains(t, "disable", h.mustRun("set", "disable", "Writing").stderr, "is the library's own folder of alpha and was kept; cortex still sees it")
 	equal(t, "the edit", fileBody(t, edited), "mine")
 }
 

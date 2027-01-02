@@ -115,9 +115,7 @@ func withEarlier(was, earlier home.DisabledSkill) home.DisabledSkill {
 
 // takeOut stages the removal of each placement agentx made of lib and
 // records its configuration in was. Anything else at a placement path, and
-// a copy whose files differ from the library's, is kept with a warning. So is
-// the library's own directory, which a skills directory that leads to the
-// library holds.
+// a copy whose files differ from the library's, is kept with a warning.
 func (inv *invocation) takeOut(sw *setSwitch, lib scan.LibrarySkill, was *home.DisabledSkill) error {
 	copies := slices.Clone(sw.edit.copiesOf(lib.Name))
 	staged := map[string]bool{}
@@ -128,10 +126,6 @@ func (inv *invocation) takeOut(sw *setSwitch, lib scan.LibrarySkill, was *home.D
 			return err
 		}
 		if home.IsAbsent(state) {
-			continue
-		}
-		if isLibraryDirectory(path, lib.Path) {
-			inv.out.warn(t.id + " reads " + lib.Name + " from the library itself, so it still sees it (" + path + ")")
 			continue
 		}
 		mode := agentxPlacement(t, path, state, lib.Path, copies)
