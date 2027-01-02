@@ -102,6 +102,9 @@ const SkillRowView = ({
     row.hasUpdate ? "Update" : "",
     alert?.title ?? "",
     markdownText(row.description),
+    ...(tags ? row.sets : []).map(({ disabled, name }) =>
+      disabled === true ? `${name}, disabled` : name
+    ),
   ]
     .filter((part) => part !== "")
     .join(". ");
@@ -173,9 +176,7 @@ const SkillRowView = ({
               </span>
             )}
           </span>
-          {tags && row.sets.length > 0 && (
-            <RowSets sets={row.sets} skill={row.key} />
-          )}
+          {tags && row.sets.length > 0 && <RowSets sets={row.sets} />}
         </span>
       )}
     </ListRow>
