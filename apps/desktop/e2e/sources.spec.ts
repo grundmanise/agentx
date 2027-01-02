@@ -990,10 +990,11 @@ test("new skills: a click on their count lists only them, Select all takes only 
   await expect(onlyNew).toHaveCount(0);
   await pill(page, "acme/skills").click();
   await expect(row(page, "artifacts")).toBeVisible();
-  // A search's matches replace the filtered list.
+  // A search's matches replace the filtered list until the search ends.
   await onlyNew.click();
   await expect(row(page, "artifacts")).toHaveCount(0);
-  await page.getByRole("searchbox", { name: "Search all sources" }).fill("doc");
+  const field = page.getByRole("searchbox", { name: "Search all sources" });
+  await field.fill("doc");
   await expect.poll(() => cli.serveRequests.length).toBe(1);
   await cli.serveEmit([
     {
@@ -1004,6 +1005,9 @@ test("new skills: a click on their count lists only them, Select all takes only 
     },
   ]);
   await expect(row(page, "docx")).toBeVisible();
+  await field.fill("");
+  await expect(row(page, "docx")).toHaveCount(0);
+  expect(await skillNames(list)).toEqual(["forms", "slides"]);
   // The skills are added by name, as Select all covered only the new ones.
   await bar(page).getByRole("button", { exact: true, name: "Add 2" }).click();
   await expect

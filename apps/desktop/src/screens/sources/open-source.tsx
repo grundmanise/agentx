@@ -20,11 +20,19 @@ export const REFRESH_LABEL = "refresh source";
 export const OpenSource = ({
   pill,
   library,
+  newSkills,
+  onlyNew,
+  onOnlyNewChange,
   now,
   fallbackFocus,
 }: {
   pill: SourcePill;
   library: LibraryEntry[];
+  /** How many of its skills are new. */
+  newSkills: number;
+  /** The list shows only the new skills. */
+  onlyNew: boolean;
+  onOnlyNewChange: (onlyNew: boolean) => void;
   /** Date.now(), for the Fetched fact. */
   now: number;
   /** Where focus goes when the Remove dialog closes while Remove cannot take it. */
@@ -41,6 +49,9 @@ export const OpenSource = ({
       <SourceDetail
         source={source}
         skills={pill.skills}
+        newSkills={newSkills}
+        onlyNew={onlyNew}
+        onOnlyNewChange={onOnlyNewChange}
         now={now}
         refreshing={refreshing}
         onRefresh={() => {

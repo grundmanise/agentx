@@ -14,7 +14,6 @@ import {
   InputGroupInput,
 } from "#/components/ui/input-group.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
-import { Toggle } from "#/components/ui/toggle.tsx";
 import { problemSentence, skillNamesOf } from "#/lib/problem-text.ts";
 import { useRouteSource } from "#/lib/source-route.ts";
 import { cn } from "#/lib/utils.ts";
@@ -131,21 +130,31 @@ const usePills = (sources: Source[]) => {
 };
 
 /**
- * The cards the list shows of those `listed`: all of them, or with `onlyNew` the new skills.
- * `onNoneNew` runs when `onlyNew` has no new skill left to show, the last one added or gone.
+ * The new skills among `cards`. `onNone` runs when `onlyNew` has none left to show, the last one
+ * added or gone.
  */
-const useShownCards = (
-  listed: SkillCard[],
+const useNewCards = (
+  cards: SkillCard[],
   onlyNew: boolean,
-  onNoneNew: () => void
+  onNone: () => void
 ) => {
   const newSkills = useNewSkills();
-  const newCards = listed.filter((c) => isNew(c, newSkills));
+  const newCards = cards.filter((c) => isNew(c, newSkills));
   if (onlyNew && newCards.length === 0) {
-    onNoneNew();
+    onNone();
   }
-  return { newCards, shown: onlyNew ? newCards : listed };
+  return newCards;
 };
+
+/** The cards of a source's listing, A to Z. */
+const listedCards = (
+  pill: SourcePill,
+  listing: Listing,
+  library: LibraryEntry[]
+): SkillCard[] =>
+  nameOrder(
+    listingCards(listing.skills, pill.url, library, pageRef(pill.source))
+  );
 
 /** Each pill's count of matches, by its key, in place of its skill count. */
 const matchCounts = (pills: SourcePill[], results: SearchResult[]) =>
@@ -250,8 +259,7 @@ export const SourcesScreen = () => {
   const [active, setActive] = useState<string | undefined>();
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<SearchResult[] | undefined>();
-  // Whether the list shows only the new skills, until another source opens or a search's matches
-  // replace the list.
+  // Whether the list shows only the new skills, until another source opens.
   const [onlyNew, setOnlyNew] = useState(false);
   // The selection spans sources: opening another pill keeps it.
   const [selection, setSelection] = useState<Selection>(noSelection);
@@ -299,9 +307,8 @@ export const SourcesScreen = () => {
   /** Sets the query; an empty one shows the listing, and the next search starts from it. */
   const changeQuery = (text: string) => {
     setQuery(text);
-    if (text.trim() === "" && found !== undefined) {
+    if (text.trim() === "") {
       setFound(undefined);
-      setOnlyNew(false);
     }
   };
 
@@ -331,28 +338,20 @@ export const SourcesScreen = () => {
 
   const listing =
     activePill === undefined ? undefined : listings[activePill.key];
-  const listCards = (): SkillCard[] => {
-    if (activePill === undefined) {
-      return noCards;
-    }
-    if (results !== undefined) {
-      return matchedCards(activePill, results, library);
-    }
-    return listing === undefined
+  const listed =
+    activePill === undefined || listing === undefined
       ? noCards
-      : nameOrder(
-          listingCards(
-            listing.skills,
-            activePill.url,
-            library,
-            pageRef(sources.find((s) => s.id === activePill.key))
-          )
-        );
-  };
-  const listed = listCards();
-  const { newCards, shown } = useShownCards(listed, onlyNew, () => {
+      : listedCards(activePill, listing, library);
+  const newCards = useNewCards(listed, onlyNew, () => {
     setOnlyNew(false);
   });
+  const shownCards = (): SkillCard[] => {
+    if (activePill !== undefined && results !== undefined) {
+      return matchedCards(activePill, results, library);
+    }
+    return onlyNew ? newCards : listed;
+  };
+  const shown = shownCards();
   // Whether the list shows every skill of the open source.
   const whole = results === undefined && !onlyNew;
   const groups: CardGroup[] =
@@ -382,7 +381,6 @@ export const SourcesScreen = () => {
               const answer = await search(text);
               if (!stale && answer !== undefined) {
                 setFound(answer);
-                setOnlyNew(false);
               }
             })();
           }, SEARCH_DEBOUNCE_MS);
@@ -702,6 +700,9 @@ export const SourcesScreen = () => {
               key={activePill.key}
               pill={activePill}
               library={library}
+              newSkills={newCards.length}
+              onlyNew={onlyNew}
+              onOnlyNewChange={setOnlyNew}
               now={now}
               fallbackFocus={searchField}
             />
@@ -710,30 +711,14 @@ export const SourcesScreen = () => {
         {/* Over the card, so the results cover it as they move up into its place. */}
         <div className="bg-shell-content-bg gap-page-title relative z-10 flex flex-none flex-col">
           {allCards.length > 0 && (
-            <div className="flex items-center">
-              {newCards.length > 0 && (
-                <div className="-my-px flex">
-                  <Toggle
-                    kind="new-skills"
-                    track="sources.new-skills"
-                    pressed={onlyNew}
-                    onPressedChange={setOnlyNew}
-                  >
-                    {count(newCards.length, "new skill")}
-                  </Toggle>
-                </div>
-              )}
-              <div className="flex-1">
-                <SelectAllRow
-                  align="end"
-                  track="sources.select-all"
-                  selected={selectedCount}
-                  total={selectableCount}
-                  onSelectAll={selectAll}
-                  onClear={clear}
-                />
-              </div>
-            </div>
+            <SelectAllRow
+              align="end"
+              track="sources.select-all"
+              selected={selectedCount}
+              total={selectableCount}
+              onSelectAll={selectAll}
+              onClear={clear}
+            />
           )}
           {emptyText === undefined ? (
             <SkillList
