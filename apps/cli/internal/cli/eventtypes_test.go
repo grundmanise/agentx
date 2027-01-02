@@ -53,6 +53,8 @@ var eventTypes = []struct {
 	{"conflict", conflictEvent{}},
 	{"export", exportEvent{}},
 	{"import_skill", importSkillEvent{}},
+	{"sync", syncEvent{}},
+	{"setup_change", setupChangeEvent{}},
 	{"publish", publishEvent{}},
 	{"set", setEvent{}},
 	{"error", errorEvent{}},

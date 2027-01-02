@@ -167,8 +167,8 @@ func (inv *invocation) serve(ctx context.Context, stdin io.Reader) (err error) {
 		Sets:         inv.serveSets,
 		Watch:        inv.watched(),
 		Requests:     methods.requests,
-		Check:        checks.startup,
-		Recheck:      checks.writable,
+		Check:        inv.thenSave(checks.startup),
+		Recheck:      inv.thenSave(checks.writable),
 		RecheckEvery: writableCheckEvery,
 		Jobs:         []serve.Job{inv.maintenanceJob, inv.schemasJob},
 		StartupDone: func() {
