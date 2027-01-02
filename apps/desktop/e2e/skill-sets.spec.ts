@@ -199,7 +199,7 @@ test("a name left by a click elsewhere makes the set and stays where the click w
   await expect(pane(page, "review")).toBeVisible();
 });
 
-test("the open set is the route: a tag keeps its skill, back and other screens return to it, Skills leaves it", async ({
+test("the open set is the route: a tag keeps its skill, back returns to it, Skills leaves it from any screen", async ({
   cli,
   page,
 }) => {
@@ -219,14 +219,22 @@ test("the open set is the route: a tag keeps its skill, back and other screens r
   await expect(title(page, "Client work")).toBeVisible();
   await expect(pane(page, "notes")).toBeVisible();
 
-  await main(page).getByRole("link", { name: "Agents" }).click();
   const skills = main(page).getByRole("link", { exact: true, name: "Skills" });
-  await skills.click();
-  await expect(title(page, "Client work")).toBeVisible();
-  await expect(pane(page, "notes")).toBeVisible();
+  await main(page).getByRole("link", { name: "Sources" }).click();
   await skills.click();
   await expect(title(page, "Skills")).toBeVisible();
   await expect(pane(page, "notes")).toBeVisible();
+
+  await setItem(page, "Client work").click();
+  await expect(title(page, "Client work")).toBeVisible();
+  await main(page).getByRole("link", { name: "Agents" }).click();
+  await skills.click();
+  await expect(title(page, "Skills")).toBeVisible();
+
+  await setItem(page, "Client work").click();
+  await expect(title(page, "Client work")).toBeVisible();
+  await skills.click();
+  await expect(title(page, "Skills")).toBeVisible();
 });
 
 test("the detail pane's picker makes a set of a new name with the skill in it", async ({

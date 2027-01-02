@@ -2,7 +2,7 @@
 // another one shows, with its state, its selection and where each of its panes is scrolled: the
 // browser keeps a hidden pane's scroll, WebKit as Chromium. A
 // hidden screen keeps the route it last showed, so its selection stays, and the sidebar and the
-// palette go back to that route.
+// palette go back to that selection.
 import { Activity, useLayoutEffect } from "react";
 import type { ReactNode } from "react";
 import { Route, Routes, useLocation } from "react-router";
@@ -11,7 +11,6 @@ import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 
 import { allScreens } from "#/app/screens.ts";
-import { currentRoute } from "#/lib/navigate.ts";
 
 /** The screen whose path `pathname` is, or is under. */
 export const screenOf = (pathname: string) =>
@@ -20,32 +19,22 @@ export const screenOf = (pathname: string) =>
   );
 
 /** The location each screen last showed, by the screen's path: what a hidden screen keeps
- * showing, and what going back to it opens. */
+ * showing. */
 const useLastLocations = create<Record<string, Location>>()(() => ({}));
 
 /**
- * The route that opens the screen at `path` from `pathname`: as the user left it, its own path
- * until it shows. From the screen itself it leaves out the query, such as the set Skills shows.
+ * The route that opens the screen at `path`: the one it last showed, its own path until it shows.
+ * It leaves out the query, which holds the set Skills shows: a set has a route of its own.
  */
-const routeOf = (path: string, pathname: string, at: Location | undefined) => {
-  if (at === undefined) {
-    return path;
-  }
-  return screenOf(pathname)?.path === path
-    ? at.pathname
-    : `${at.pathname}${at.search}`;
-};
+const routeOf = (path: string, at: Location | undefined) =>
+  at?.pathname ?? path;
 
-export const useLastRoute = (path: string) => {
-  const { pathname } = useLocation();
-  return useLastLocations((locations) =>
-    routeOf(path, pathname, locations[path])
-  );
-};
+export const useLastRoute = (path: string) =>
+  useLastLocations((locations) => routeOf(path, locations[path]));
 
 /** The same, read outside React, as the palette does when an item runs. */
 export const lastRoute = (path: string) =>
-  routeOf(path, currentRoute().pathname, useLastLocations.getState()[path]);
+  routeOf(path, useLastLocations.getState()[path]);
 
 /**
  * Ends the entrances that the browser plays again on a screen that shows again, such as an open
