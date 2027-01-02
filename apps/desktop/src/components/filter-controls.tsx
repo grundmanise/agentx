@@ -21,6 +21,7 @@ import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group.tsx";
 import { Toggle } from "#/components/ui/toggle.tsx";
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
+import { useSlow } from "#/lib/use-slow.ts";
 import { cn } from "#/lib/utils.ts";
 
 /**
@@ -332,7 +333,8 @@ export const Segmented = <T extends string>({
 /**
  * A row of a many-of group in the popover (AGENTS): checkbox, what the caller shows, a label. The
  * whole row is the label of its checkbox, so a click anywhere on it toggles the box. While
- * `pending`, the command of its last click runs: it takes no other and ends with a `Spinner`.
+ * `pending`, the command of its last click runs: it takes no other, and a slow one ends the row
+ * with a `Spinner`.
  */
 export const CheckOption = ({
   checked,
@@ -347,6 +349,7 @@ export const CheckOption = ({
   children: ReactNode;
 }) => {
   const id = useId();
+  const slow = useSlow(pending);
   return (
     <label
       htmlFor={id}
@@ -364,7 +367,7 @@ export const CheckOption = ({
         }}
       />
       {children}
-      {pending && (
+      {slow && (
         <span className="text-text-muted ml-auto flex">
           <Spinner />
         </span>
@@ -381,7 +384,7 @@ export const ActionOption = ({
   children,
   track,
 }: Tracked & {
-  /** In the checkboxes' column; a `Spinner` takes its place while `pending`. */
+  /** In the checkboxes' column; a `Spinner` takes its place while a slow command runs. */
   icon: ReactNode;
   pending?: boolean;
   onClick: () => void;
@@ -399,7 +402,7 @@ export const ActionOption = ({
     className="rounded-popover-row hover:bg-popover-row-hover type-secondary text-text-primary flex h-8.5 w-full items-center gap-2.5 px-2 text-left"
   >
     <span className="size-checkbox flex flex-none items-center justify-center">
-      {pending ? <Spinner /> : icon}
+      {useSlow(pending) ? <Spinner /> : icon}
     </span>
     <span className="truncate">{children}</span>
   </button>

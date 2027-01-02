@@ -536,7 +536,7 @@
   --radius-textarea: 12px;
   --radius-row: 12px;
   --radius-set-dot: 50%;
-  --radius-drag-label: 10px;
+  --radius-drag-card: 10px;
   --radius-table-row: 14px;
   --radius-card: 18px;
   --radius-card-tile: 10px;
@@ -631,7 +631,8 @@
   --gap-nav-icon: 11px;
   --padding-nav-field: 36px;
   --max-width-row-tag: 130px;
-  --max-width-drag-label: 260px;
+  --width-drag-card: 200px;
+  --max-width-drag-card: 260px;
   --max-width-set-choice: 200px;
   --width-command: 460px;
   --height-command: 32px;

@@ -1482,6 +1482,8 @@ Requests: a client asks serve for a scan with the `refresh` method, searches the
 
 `refresh` asks for a scan. A refresh is satisfied only by a scan that begins after the request was received; a scan already in progress cannot satisfy it, and every request received before the next scan begins shares that scan. After the scan, a changed inventory is emitted first, then the response to each request: `instance_id` and the `scan_counter` of the current inventory, changed or not. A scan that failed answers each of its requests with error `-32000`, whose message says why, and claims no freshness.
 
+`refresh` with `only` `"sets"` is for a client that ran an `agentx set` command that changes the sets alone. Serve reads `sets.json` again under the shared `lock`, puts the sets into the current inventory, emits it when that changed it, and answers, with no scan of the machine. It scans, as for any other refresh, when it has no inventory yet, when its last scan failed, when a request for a scan waits too, and when it cannot read the sets or finds an unfinished [mutation journal](#mutation-journal).
+
 A failed rescan is also reported as a `log` warning; the last inventory stays in force and serve keeps running. A failed initial scan is an `error` event, see [Staying up](#staying-up).
 
 `search` searches the skills of every source in [machine settings](#machine-settings), so that the app never filters a listing itself. Its result:
@@ -1550,7 +1552,7 @@ The protocol is JSON-RPC 2.0, one message per frame of the door. A connection is
 | Method | Kind | Params | Result |
 |---|---|---|---|
 | `run` | request | `args`: array of strings, the command line after `agentx`, at least one; `deadline_ms`: integer, optional, `0` or `null` for none; `stdin`: string, optional, what the command reads on stdin | see below |
-| `refresh` | request | none | `instance_id`, `scan_counter` |
+| `refresh` | request | `only`: string, optional, `"sets"` for the [sets](#sets) alone | `instance_id`, `scan_counter` |
 | `search` | request | `query`: string, not empty | `instance_id`, `query`, `results` |
 | `listing` | request | `source`: string, the canonical URL of a source | `instance_id`, `source`, `commit`, `skills` |
 | `$/cancelRequest` | notification to serve | `id`: the id of a request of this connection | none |
