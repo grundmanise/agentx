@@ -33,6 +33,7 @@ type Command struct {
 	Path string   // the executable
 	Args []string // its arguments, the program's name left out
 	Env  []string // its environment, as os/exec takes it
+	Dir  string   // the directory it runs in; "" for the process's own
 
 	Stdin string // what it reads on stdin, which ends after it
 
@@ -79,6 +80,7 @@ func Run(ctx context.Context, c Command, line func(stream string, text []byte)) 
 
 	cmd := exec.Command(c.Path, c.Args...)
 	cmd.Env = c.Env
+	cmd.Dir = c.Dir
 	if c.Stdin != "" {
 		cmd.Stdin = strings.NewReader(c.Stdin)
 	}

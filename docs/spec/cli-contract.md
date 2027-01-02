@@ -379,6 +379,36 @@ A step is reported when it ends rather than when it starts, so that `current` is
 | `color` | string | its color, one of the names under [Sets](#sets) |
 | `skills` | array | the skills it holds, in the order they were added, one object each, those no longer on this machine included; `[]` for an empty set. `id` is the skill's logical id, the `logical_id` of a `skill` node, and `name` the name the skill had when it was added, or when a command last gave it another id |
 
+`eval_agent` and `eval_confidence`, emitted by `agentx eval agents`, the first once per agent an eval can run (see [Evals](#evals)):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `agent` | string | the agent client's id, `claude-code` or `codex` |
+| `reason` | string | why it can run no eval: `not_installed`, no command line tool in `PATH`; absent when it can |
+| `models` | array | the models it takes, `id`, `label` and `efforts`; an `id` of `""` is the agent's own choice. `[]` while it can run no eval |
+| `with`, `without` | number | of `eval_confidence`: the scores the confidence is given for, 0.8 and 0.5 |
+| `confidence` | array of numbers | of `eval_confidence`: the confidence an eval with those scores ends with, by its runs on each side, from 1 run up |
+
+`eval`, emitted by `agentx eval run` when it starts and again when it has ended, by `eval list`, one per eval, the newest first, and by `eval show`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | the eval's id |
+| `skill`, `source` | string | the skill's name, and the URL of its source when `--source` named one |
+| `agent`, `model`, `effort` | string | what ran, as asked for; `""` for the agent's own model or the model's own effort |
+| `model_used` | string | the model as the agent names it, `""` when it does not |
+| `prompt`, `folder` | string | the prompt, and the folder the runs got a copy of, `""` for an empty one |
+| `runs` | number | the runs on each side |
+| `started_at`, `duration_ms` | string, number | when it started, as RFC 3339, and how long it took |
+| `checks` | array | what the answers are graded on: `text`, and `given`, whether the user wrote it |
+| `with`, `without` | object | one side each: `score`, the mean share of checks its runs passed, 0 to 1, or null while it runs; `skill_used`, the runs that read the skill; and `runs`, `[]` in the event of an eval that starts |
+| `confidence` | number or null | how likely the difference between the scores is to have the sign it has; null while it runs |
+| `grading` | object | what writing the checks and grading took, as `usage` of a run |
+
+A run has its `state`, `running`, `grading`, `done` or `failed`; `usage`, with `duration_ms`, `tokens`, cached ones included, and `cost_usd`, null when the agent does not say; `skill_used`; `score`; `results`, one per check with `passed` and `evidence`; `error`, why it failed; and `answer` and `diff`, what the agent said last, with the messages of its commits, and what it changed, which `eval list` leaves out.
+
+`eval_run`, emitted by `agentx eval run` at every change of a run's state, has the eval's `id`, the `side`, `with` or `without`, the `run`, from 1, and its `state`, `duration_ms` and `score`.
+
 `inventory`, emitted by `agentx scan`, is described under [Inventory](#inventory).
 
 `configuration`, `mcp_server`, `plugin` and `skill` are node types carried inside `inventory` and no command emits them as events of their own; the `skill` node is one skill found anywhere on the machine with its placements, and no event carries it. The entries of an inventory's `library` are not nodes: each is a `library_skill` without its envelope. `doctor` is described under [Doctor](#doctor) and `adoption` under [Importing skills](#importing-skills). `update_available` and `conflict` are described above; `update_available` is emitted by [serve](#serve) too, and `conflict` by `agentx skill update`. `operation` and `fleet` are reserved and never emitted.
@@ -446,6 +476,7 @@ Everything the CLI keeps on the machine lives under agentx home. Durable entries
                                 its owner alone (see Agent files); a missing one starts anew
   sets.json           durable   the user's sets and the skills in each, by logical id (see Sets); a missing
                                 one is empty
+  evals/<id>.json     durable   one eval and its answers (see Evals)
   mutations/<id>.json durable   local mutation journal, kept until completion or recovery; the content it
                                 stages waits in mutations/<id>.staged next to it, and a library directory,
                                 placement or pending merge's worktree it stages or retains waits in a
@@ -1350,6 +1381,22 @@ The commands are `agentx set list`, `set create <name> [<skill>...] [--color <co
 **A skill that takes another logical id** while it stays the skill the user knows takes its place in every set with it, in the journaled mutation that gives it the id: `skill rename`; `skill fork` of a managed skill in its place; `skill import`, whether the skill is installed from its source or becomes a skill of this machine, under another name too; `skill add` where it takes over a skill no tool recorded; `skill publish` of a skill for the first time; `skill move`; and `machine reset-id`. A set that holds the new id already holds it once. `skill fork --name`, and a fork of a plugin's skill, make another skill, which starts in no set. When `sets.json` cannot be read, the command warns that no set was changed and goes on.
 
 Without `--json`, `set list` prints `<n> sets` and one row per set, `<name>  <color>  <n> skills  <names>`, the names sorted, or `No sets.`; every other command prints one line, such as `✓ added pdf, notes to Writing`.
+
+## Evals
+
+An eval gives an agent one prompt several times with a skill and as many times without it, and grades the answers ([ADR 0034](../adr/0034-an-eval-runs-the-agents-of-the-machine.md)). The commands are `agentx eval run <skill> --prompt <text> [--check <text>]... [--source <source>] [--folder <folder>] [--agent <agent>] [--model <model>] [--effort <effort>] [--runs <n>]`, `eval list`, `eval show <id>`, `eval remove <id>` and `eval agents`. An eval that ends is kept in `evals/<id>.json` in agentx home, as its event; one that is stopped or fails is not.
+
+**The skill** is one of the library, `<plugin>:<skill>` for a plugin's, or, with `--source`, one that source holds at its last fetch, which does not have to be installed.
+
+**The folder.** Each run gets a copy of `--folder` of its own in the system's temporary directory, or an empty folder. A folder in a git repository is copied as git sees it: every branch and tag, the commit it is at, the edits and the new files, and neither ignored files nor remotes. Any other folder is copied whole, up to 500 MB. The home folder, and a folder that holds it, are refused. The copy has no `.claude`, `.agents` or `.codex` folder but the one that holds the skill, on the side that has it.
+
+**The agents.** Claude Code runs as `claude -p`, and Codex as `codex exec`, with the account each is signed in to. On both sides the user's own skills, MCP servers, hooks and memory are off, and so are the instruction files of the user and the folder; the skills an agent ships with stay. Claude Code runs its commands in its sandbox, and Codex in `workspace-write`: they write in the copy and have no network. Codex runs in a home of its own that links to the user's `auth.json`; without that file it runs in the user's, whose own `AGENTS.md` it then reads. A run may take 20 minutes, and up to four agents run at a time.
+
+**Grading.** Without `--check`, the agent writes 4 to 6 checks from the prompt alone. Then the same agent and model grades each pair of runs, one of each side in random order, without being told that there are sides, from the last answer, the commit messages and the changed files. An answer's score is the share of checks it passes.
+
+**Confidence.** Each run counts as one trial. The true score of a side is taken as Beta(1 + passes, 1 + failures), where passes is the sum of its runs' scores, and the confidence is the chance that the better side is the better one: 0.5 is a coin toss.
+
+**Failures.** A run that fails is a warning, and counts on neither side. An eval with no graded run on one side is exit code 6, with the agent's own words. An agent with no command line tool in `PATH`, and an id no eval has, are exit code 5. No prompt, or `--runs` outside 1 to 10, is exit code 1.
 
 ## Snapshots
 

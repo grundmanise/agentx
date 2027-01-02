@@ -209,6 +209,9 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `progress.fill` | `text.muted` | Its fill while the run goes |
 | `progress.done` | `tone.primary.fg` | Once the run ended, the share that succeeded |
 | `progress.failed` | `tone.danger.fg` | Once the run ended, the rest |
+| `slider.track` | `gray-800` | The slider's track past its thumb |
+| `slider.fill` | `accent.primary` | The track up to the thumb |
+| `slider.thumb` | `gray-50` | The thumb |
 | `checkbox.ring` | `gray-700` | Unchecked popover checkbox |
 | `checkbox.checked-bg` | `accent.primary` |  |
 | `checkbox.check` | `on-accent` |  |
@@ -436,6 +439,16 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `server.tools-none` | `gray-300` | A server not checked yet |
 | `server.versions` | `accent.attention` | Version count when agent configurations disagree |
 
+#### Evals
+
+| Token | Primitive | Element |
+| --- | --- | --- |
+| `eval-graph.line` | `accent.primary` | The Runs graph: the confidence up to the runs picked, and the dot there |
+| `eval-graph.rest` | `gray-600` | The confidence past them |
+| `eval-graph.dot-ring` | `overlay.bg` | The gap around the dot |
+| `eval-graph.bar` | `gray-870` | The cost of a number of runs |
+| `eval-graph.bar-on` | `gray-600` | The same, up to the runs picked |
+
 ### Contrast rules
 
 Every text colour token reaches at least 4.5:1 (WCAG AA) on the backgrounds it is used on: the shell, page, card, sheet, overlay (palette, dialog, popover, toast), input and code backgrounds, the row and table hover fills, and the button and pill fills. The tightest pair is `text.muted` (`gray-300`) on `palette.row-active` at 4.69:1.
@@ -647,6 +660,9 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `input.textarea-height` | 88 | `h-textarea` | Create dialog description |
 | `input.inline-height` | 30 | `h-7.5` | An option's value on the Agents page |
 | `add-search.height` | 40 | `h-add-search` | Search field of the Sources screen, across the page |
+| `eval-form.max-width` | 720 | `max-w-eval-form` | The New eval form |
+| `eval-side.width` | 150 | `w-eval-side` | A side's column in the tables of an eval |
+| `eval-graph.height` | 96 | `h-eval-graph` | The graph of the Runs popover |
 
 ### Cards, banners, tiles
 
@@ -723,6 +739,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `filter-tags.max-height` | 112 | `max-h-filter-tags` | The tags in that panel: three rows and half of a fourth, cut through its names at the panel's bottom edge; they scroll past it |
 | `agent-list.max-height` | 240 | `max-h-agent-list` | The list of agents in an agent list card, running to the card's top and bottom edges; it scrolls past it |
 | `set-picker.list-max-height` | 272 | `max-h-set-picker-list` | The set picker's list; it scrolls past it |
+| `eval-skills.max-height` | 320 | `max-h-eval-skills` | The skills of the New eval form's picker; they scroll past it |
 | `set-choices.max-height` | 112 | `max-h-set-choices` | The sets of the Create skill dialog; they scroll past it |
 | `set-choice.max-width` | 200 | `max-w-set-choice` | A set's name there |
 | `drag-card.width` | 200 | `w-drag-card` | A card of the stack at the pointer while several skills are dragged |
@@ -788,6 +805,8 @@ Radii are scoped the same way. Same-named steps across elements are independent.
 | `logo.radius` | 50% | Agent client logo |
 | `logo.toggle-radius` | 9999 | The ring of a logo toggle |
 | `progress.radius` | 9999 | Progress bar |
+| `slider.radius` | 9999 | The slider's track |
+| `slider.thumb-radius` | 50% | The slider's thumb |
 | `agent-picker.row-radius` | 10 | Row of the agent picker |
 | `add-skill.row-radius` | 10 | Skill row of the Add skill dialog |
 | `update-skills.row-radius` | 10 | Skill row of the Update skills dialog |
@@ -1151,6 +1170,20 @@ Variant `side` is vertical tabs: a column of one-line rows beside the content, `
 
 shadcn's Empty (`src/components/ui/empty.tsx`): what a tab of an agent shows in place of its content. Centred across the top of the room it has, close under the tabs, an `xl` icon in `text.hint` in a tile (`card.bg`, 1px `card.border`, `card.radius`) over one line in `type.row-name`. A list that only its search or filter empties keeps a plain line where its rows were.
 
+### Slider
+
+`src/components/ui/slider.tsx`, on shadcn's Slider (Radix): a track 4 high in `slider.track`, `slider.fill` up to the thumb, and a 16px thumb in `slider.thumb` that stays inside the track. It has one value and moves by drag, click, the arrow keys, Home and End. What is drawn over the track, such as the Runs graph, is a part of it: it shares the track's scale and drags with it.
+
+### Evals screen
+
+The Evals screen (`src/screens/evals`), under Skills after Sources, is a split as Plugins is: the evals on the left, newest first, and on the right the one the route names (`/evals/<id>`), or the form of a new one (`/evals/new`).
+
+- An eval's row: the skill, and at the right end the points the skill adds to the score, signed, or "Running…" while it runs; under them the prompt, on one line, and the agent's logo. Scores are 0 to 100. A difference is in `tone.primary.fg` or `tone.danger.fg` from 80% confidence up, else in `text.muted`: no word judges the skill.
+- The form: Skill, a popover with a search over the installed skills, then those of the sources; Prompt; Checks; Agent, Model, Effort and Runs, two to a row; Folder; then Run eval and what it uses, or why it cannot run. What is typed stays while another eval or screen shows.
+- Runs opens a popover (`popover.width`): three figures in `type.dialog-title`, Confidence in `accent.primary`, then Time and Cost (Tokens for an agent that does not say what a run costs), each over its name in `type.secondary` `text.muted`. Under them the slider, 1 to 10, with its graph: the confidence as a line with a dot at the runs picked, over the cost of each number of runs as bars. The figures, the line and the bars follow the thumb. An estimate has a "~" before it.
+- While it runs: the prompt, a progress bar (§6 "Progress bar") with "x of n runs done", and a table of the runs, each side with its score and time, or its state. Stop ends it. It runs on while another screen shows; a toast then says it finished, with Open.
+- The result: one card with four figures, With skill, Without skill, Difference and Confidence, whose tip says what it means. Under it, in `tone.attention.fg`, that the agent never used the skill, or that runs failed. Then two tables, the checks with how many runs of each side passed, and what a run took on average, the better side in `text.primary`. Then the answers of one run of each side, side by side: the text, the files it changed (§6 "Code pane") and each check with its evidence. Details come last.
+
 ### Plugins screen
 
 The Plugins screen (`src/screens/plugins`) is a split, as Skills is: the list column on the left, the open plugin, which the route names (`/plugins/<key>`), on the right. It is read-only: nothing on it installs, removes, enables or disables a plugin.
@@ -1329,7 +1362,8 @@ A key or key combination such as `esc` or `⌘K` (`KbdGroup` and `Kbd`, `src/com
 `input.height`, `input.bg`, `input.border`, `input.radius`, padding 0 `input.padding-x`, `type.input`; focus `input.border-focus`. `type.input-mono` for URLs and commands. Search fields are shadcn's Input Group (`src/components/ui/input-group.tsx`): the magnifier on the left, in `input.placeholder` like the placeholder. List search field (Input `list-search`): `input.search-height`, `input.radius`, `input.search-padding`, `type.secondary`, the `xs` magnifier. Sources search (Input `search`): `add-search.height`, the same radius and padding, `type.input`, the `sm` magnifier. The name of a set in the sidebar (Input `nav`): 32 high, `shell.nav-radius`, `type.nav`, its text where the nav item's label is.
 
 - An option's value in a row (Input `inline`): `input.inline-height`, `type.technical-sm`, no border and no fill until it is pointed at (`input.border`) or holds the focus (`input.bg`), so a list of fields reads as a list of values.
-- A text of several lines (`src/components/ui/textarea.tsx`): `input.bg`, `input.border`, `textarea.radius`, `type.code`, as tall as its `rows`, the same focus and danger borders.
+- A text of several lines (`src/components/ui/textarea.tsx`): `input.bg`, `input.border`, `textarea.radius`, `type.code`, as tall as its `rows`, the same focus and danger borders. Prose (Textarea `kind="prose"`), such as an eval's prompt, is in `type.input`.
+- A field that opens a menu or a popover (`src/components/field-button.tsx`): a button that reads as an input, with the value, an icon before it if it has one, and the `xs` chevron at its end. Its name for a screen reader is the field's label and the value.
 
 ### Covered value
 
@@ -1385,9 +1419,9 @@ Left of the publish status, `button.gap` apart (`src/app/app-update-status.tsx`,
 
 ### Sidebar
 
-The nav items in sidebar order, `shell.nav-gap` apart, with Settings at the bottom of the sidebar. A nav item can have a submenu under it: the screens nested under it, such as Sources under Skills, and what else belongs there, each with its icon under the parent's label, 32 high. A submenu shows only while its parent or one of its nested screens does, and folds open and closed (§8). A parent is active on its own routes and not on its nested screen's: Skills is active on a skill and on Update review, Sources alone on its page.
+The nav items in sidebar order, `shell.nav-gap` apart, with Settings at the bottom of the sidebar. A nav item can have a submenu under it: the screens nested under it, such as Sources and Evals under Skills, and what else belongs there, each with its icon under the parent's label, 32 high. A submenu shows only while its parent or one of its nested screens does, and folds open and closed (§8). A parent is active on its own routes and not on its nested screen's: Skills is active on a skill and on Update review, Sources alone on its page.
 
-The sets (§6 "Sets") come after Sources, under a line in `shell.divider` as wide as the items' contents (`Separator`), by name, each 32 high with its dot in the icon's place and the count of its skills at the end, a `Spinner` once a command has been changing the set for `spinner.delay`. Then comes New set, there with no set too. When the window has no room for them all, the sets alone scroll, and the open one is brought into view. An open set is the active item, in place of Skills. A double click on a set renames it, and a right-click opens its menu. New set, and a set that is renamed, turns into a field in its own place (Input `nav`): Enter or leaving it saves, Escape cancels, and it stays, pending, until the inventory with the name arrives. The dot of a set that is renamed is a ghost `chip` button that opens the ten colours in a menu; the one picked shows on the dot at once, is saved with the name, and gives the focus back to the field.
+The sets (§6 "Sets") come after Evals, under a line in `shell.divider` as wide as the items' contents (`Separator`), by name, each 32 high with its dot in the icon's place and the count of its skills at the end, a `Spinner` once a command has been changing the set for `spinner.delay`. Then comes New set, there with no set too. When the window has no room for them all, the sets alone scroll, and the open one is brought into view. An open set is the active item, in place of Skills. A double click on a set renames it, and a right-click opens its menu. New set, and a set that is renamed, turns into a field in its own place (Input `nav`): Enter or leaving it saves, Escape cancels, and it stays, pending, until the inventory with the name arrives. The dot of a set that is renamed is a ghost `chip` button that opens the ten colours in a menu; the one picked shows on the dot at once, is saved with the name, and gives the focus back to the field.
 
 While the last update check found an update the app offers (one with no pending merge), the Skills item shows the update pill (§6 "Pills (status)") at its right end, 8 in and centred on it. The pill is a sibling of the link laid over it, never inside it, so a click opens the Update skills dialog (§6 "Update skills dialog") and goes nowhere. It goes once no update is left.
 

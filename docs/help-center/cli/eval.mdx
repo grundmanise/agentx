@@ -1,0 +1,41 @@
+---
+title: "agentx eval"
+description: "Run a prompt with and without a skill on Claude Code or Codex, and compare the scores."
+---
+
+An eval runs the same prompt with a skill and without it, and scores every answer. It uses an agent on your machine and the account the agent is signed in to.
+
+To run evals in the desktop app, see [Evals in the app](/evals).
+
+## Run an eval
+
+```sh
+agentx eval run release-notes --prompt "Write the release notes since v1.4" --folder .
+```
+
+Name a skill in your library, or a plugin's skill as `<plugin>:<skill>`. To try a skill you have not installed, name one of your sources:
+
+```sh
+agentx eval run pdf --source acme/skills --prompt "Make an invoice"
+```
+
+| Flag | What it does |
+|---|---|
+| `--prompt` | What to ask the agent. Required. |
+| `--check` | What a good answer has. Repeat it for more checks. Leave it out to have the agent write them. |
+| `--folder` | The folder to work on. Each run gets its own copy. Leave it out for an empty folder. |
+| `--agent` | `claude-code` or `codex`. The default is `claude-code`. |
+| `--model`, `--effort` | The model and effort. To see what you can pick, run `agentx eval agents`. |
+| `--runs` | Runs on each side, 1 to 10. The default is 3. |
+
+During an eval, your other skills, MCP servers and instructions are off on both sides. Commands the agent runs can only write in the copy and cannot use the network.
+
+## See your evals
+
+```sh
+agentx eval list
+agentx eval show <id>
+agentx eval remove <id>
+```
+
+A score goes from 0 to 100: the share of checks the answers passed. The confidence says how likely the skill is to really change the score this way. 50% is a coin toss. For more confidence, use more runs.
