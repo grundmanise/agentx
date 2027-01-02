@@ -60,7 +60,10 @@ const openSkills = async (cli: MockCli, page: Page, route = "/#/skills") => {
 
 let scans = 1;
 
-/** Lets `args` run, and answers the scan that follows with the sets as `after` has them. */
+/**
+ * Lets `args` run, and answers the refresh that follows with the sets as `after` has them: a scan
+ * after `set disable` and `set enable`, which move skills, and the sets alone after the others.
+ */
 const change = async (
   cli: MockCli,
   args: string[],
@@ -82,6 +85,9 @@ const change = async (
   const before = cli.serveRequests.length;
   await act();
   await expect.poll(() => cli.serveRequests.length).toBeGreaterThan(before);
+  expect((cli.serveRequests.at(-1) ?? "").includes('"only":"sets"')).toBe(
+    args[1] !== "disable" && args[1] !== "enable"
+  );
   scans += 1;
   await cli.serveEmit([
     { ...inventory, scan_counter: scans, sets: after },

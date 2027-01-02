@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
+import { useSlow } from "#/lib/use-slow.ts";
 import { useSkillRows } from "#/screens/skills/rows.ts";
 import {
   deleteSet,
@@ -187,6 +188,7 @@ const keepNaming = (event: Event) => {
 /** The menu beside an open set's title. */
 export const SetMenu = ({ set }: { set: SkillSet }) => {
   const pending = usePending(setLabel(set.name));
+  const slow = useSlow(pending);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -197,7 +199,7 @@ export const SetMenu = ({ set }: { set: SkillSet }) => {
           aria-label="Set options"
           aria-busy={pending ? true : undefined}
         >
-          {pending ? <Spinner /> : <MoreIcon />}
+          {slow ? <Spinner /> : <MoreIcon />}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent onCloseAutoFocus={keepNaming}>

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -35,6 +36,7 @@ var ErrWatch = errors.New("cannot watch for changes")
 type Options struct {
 	Scan  func(ctx context.Context) (scan.Inventory, error)                              // one whole scan; ctx bounds its wait for the lock
 	Index func(ctx context.Context, prev *source.Index) (*source.Index, []string, error) // the source index after a scan, prev being the last one built; nil indexes nothing
+	Sets  func(ctx context.Context) ([]scan.Set, error)                                  // the sets alone, for a refresh of them, see Requests.RefreshSets
 	Watch WatchSet                                                                       // what a change signal comes from; a missing directory or file is waited for
 
 	// Requests is what the door of the process asks through; nil for none.
@@ -78,14 +80,20 @@ type Options struct {
 // from any goroutine, before and while Run serves; one Requests serves one
 // Run.
 type Requests struct {
-	refreshes chan func(counter int, err error)
+	refreshes chan refresh
 	loop      atomic.Pointer[loop]
 	scanned   chan struct{} // closed by Run once its first scan has ended, with the index it built
 }
 
+// refresh is one refresh request: what it asks for and what acknowledges it.
+type refresh struct {
+	sets   bool // the sets alone, see Requests.RefreshSets
+	answer func(counter int, err error)
+}
+
 // NewRequests makes the Requests of one Run, to be passed in its Options.
 func NewRequests() *Requests {
-	return &Requests{refreshes: make(chan func(int, error)), scanned: make(chan struct{})}
+	return &Requests{refreshes: make(chan refresh), scanned: make(chan struct{})}
 }
 
 // Refresh asks for a scan and waits for it: the counter it returns is that
@@ -94,6 +102,18 @@ func NewRequests() *Requests {
 // first. Run answers no request once it has
 // returned, so ctx must be done by then.
 func (r *Requests) Refresh(ctx context.Context) (counter int, err error) {
+	return r.refresh(ctx, false)
+}
+
+// RefreshSets is Refresh for a change that is known to be of the sets
+// alone: the current inventory takes the sets as they are now, and nothing
+// else of the machine is read. Without a current inventory, after a scan
+// that failed and when the sets cannot be read, it is a Refresh.
+func (r *Requests) RefreshSets(ctx context.Context) (counter int, err error) {
+	return r.refresh(ctx, true)
+}
+
+func (r *Requests) refresh(ctx context.Context, sets bool) (counter int, err error) {
 	type outcome struct {
 		counter int
 		err     error
@@ -101,7 +121,7 @@ func (r *Requests) Refresh(ctx context.Context) (counter int, err error) {
 	done := make(chan outcome, 1)
 	answer := func(counter int, err error) { done <- outcome{counter, err} }
 	select {
-	case r.refreshes <- answer:
+	case r.refreshes <- refresh{sets: sets, answer: answer}:
 	case <-ctx.Done():
 		return 0, ctx.Err()
 	}
@@ -183,7 +203,7 @@ func Run(ctx context.Context, o Options) (err error) {
 		cancel()
 	}
 	l := &loop{Options: o}
-	var refreshes chan func(counter int, err error) // nil without Requests: never ready
+	var refreshes chan refresh // nil without Requests: never ready
 	if o.Requests != nil {
 		refreshes = o.Requests.refreshes
 		o.Requests.loop.Store(l)
@@ -340,7 +360,9 @@ func Run(ctx context.Context, o Options) (err error) {
 					waiting = false
 				}
 			}
-			rescan()
+			if !l.refreshSets(ctx) {
+				rescan()
+			}
 		case <-events:
 			schedule()
 		case err := <-watchErrors:
@@ -377,11 +399,12 @@ func Run(ctx context.Context, o Options) (err error) {
 // loop is the state one serve child keeps between scans.
 type loop struct {
 	Options
-	last    []byte // canonical bytes of the last emitted inventory
-	counter int    // scan_counter of the last emitted inventory; 0 before the first
-	// pending are the refresh requests received before the next scan, each
-	// as what acknowledges it.
-	pending []func(counter int, err error)
+	current scan.Inventory // the last emitted inventory
+	last    []byte         // its canonical bytes
+	counter int            // its scan_counter; 0 before the first
+	failed  bool           // whether the last scan failed, and current may be out of date
+	// pending are the refresh requests received before the next scan.
+	pending []refresh
 
 	index atomic.Pointer[source.Index] // what searches and listings are answered from; replaced whole after a scan
 	// indexed is closed once the index of the scan that last emitted or
@@ -401,27 +424,56 @@ func (l *loop) scan(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+	l.failed = err != nil
 	if err != nil {
-		for _, acknowledge := range pending {
-			acknowledge(0, err)
+		for _, r := range pending {
+			r.answer(0, err)
 		}
 		return err
 	}
 	indexed := make(chan struct{})
 	l.indexed.Store(&indexed)
-	b := canonical(inventory)
-	if l.counter == 0 || !bytes.Equal(b, l.last) {
-		l.counter++
-		l.last = b
-		inventory.ScanCounter = l.counter
-		l.Inventory(inventory)
-	}
+	l.emit(inventory)
 	l.reindex(ctx)
 	close(indexed)
-	for _, acknowledge := range pending {
-		acknowledge(l.counter, nil)
+	for _, r := range pending {
+		r.answer(l.counter, nil)
 	}
 	return nil
+}
+
+// refreshSets answers the pending requests from the current inventory with
+// the sets as they are now, when every one of them asks for the sets alone,
+// and reports whether it did: a scan answers them otherwise.
+func (l *loop) refreshSets(ctx context.Context) bool {
+	if l.counter == 0 || l.failed || l.Sets == nil || slices.ContainsFunc(l.pending, func(r refresh) bool { return !r.sets }) {
+		return false
+	}
+	sets, err := l.Sets(ctx)
+	if err != nil {
+		return false
+	}
+	inventory := l.current
+	inventory.Sets = sets
+	l.emit(inventory)
+	for _, r := range l.pending {
+		r.answer(l.counter, nil)
+	}
+	l.pending = nil
+	return true
+}
+
+// emit makes inventory the current one and emits it, when it is the first
+// or differs from the current one.
+func (l *loop) emit(inventory scan.Inventory) {
+	b := canonical(inventory)
+	if l.counter > 0 && bytes.Equal(b, l.last) {
+		return
+	}
+	l.counter++
+	inventory.ScanCounter = l.counter
+	l.current, l.last = inventory, b
+	l.Inventory(inventory)
 }
 
 // reindex rebuilds the source index after a scan has emitted its inventory

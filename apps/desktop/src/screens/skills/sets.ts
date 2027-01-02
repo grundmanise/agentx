@@ -200,30 +200,32 @@ export const deleteSet = async ({
   name,
   skills,
 }: SkillSet) => {
+  const restore = async () => {
+    const here = new Set(
+      useAppStore.getState().inventory?.skills.map((s) => s.logical_id)
+    );
+    return await agentx(
+      [
+        "set",
+        "create",
+        "--color",
+        color,
+        "--",
+        name,
+        ...skills.filter((id) => here.has(id)),
+      ],
+      { label: setLabel(name) }
+    );
+  };
+  const restoreDisabled = async () => {
+    const { exitCode } = await restore();
+    if (exitCode === EXIT_CODES.ok) {
+      await agentx(["set", "disable", "--", name], { label: setLabel(name) });
+    }
+  };
   await agentx(["set", "delete", "--", name], {
     action: undo(() => {
-      const here = new Set(
-        useAppStore.getState().inventory?.skills.map((s) => s.logical_id)
-      );
-      void asOneUpdate(async () => {
-        const { exitCode } = await agentx(
-          [
-            "set",
-            "create",
-            "--color",
-            color,
-            "--",
-            name,
-            ...skills.filter((id) => here.has(id)),
-          ],
-          { label: setLabel(name) }
-        );
-        if (disabled === true && exitCode === EXIT_CODES.ok) {
-          await agentx(["set", "disable", "--", name], {
-            label: setLabel(name),
-          });
-        }
-      });
+      void (disabled === true ? asOneUpdate(restoreDisabled) : restore());
     }),
     label: setLabel(name),
     success: deletedText(name, disabled),
