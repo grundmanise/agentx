@@ -18,6 +18,8 @@ export interface Press {
   clientX: number;
   clientY: number;
   ctrlKey: boolean;
+  currentTarget: Element;
+  pointerId: number;
   pointerType: string;
 }
 
