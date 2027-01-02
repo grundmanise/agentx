@@ -64,6 +64,7 @@ jobs:
       sha: ${{ steps.plan.outputs.sha }}
       version: ${{ steps.plan.outputs.version }}
       tag: ${{ steps.plan.outputs.tag }}
+      blocked_by: ${{ steps.plan.outputs.blocked_by }} # the failed CI run that holds back a nightly
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -91,8 +92,10 @@ jobs:
           skip() { echo "::notice title=Nothing released::$1"; echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0; }
           fail() { echo "::error title=Release refused::$1"; exit 1; }
           stable_tag() { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; }
-          ci_passed() {
-            [ "$(gh run list --workflow ci.yml --commit "$1" --event push --limit 1 --json conclusion --jq '.[0].conclusion // ""')" = success ]
+          # The conclusion and the URL of CI's run on $1. The conclusion is empty until CI ends.
+          ci_run() {
+            gh run list --workflow ci.yml --commit "$1" --event push --limit 1 --json conclusion,url \
+              --jq '"\(.[0].conclusion // "") \(.[0].url // "")"'
           }
 
           latest_stable=$(git tag --list 'v*' --sort=-v:refname | stable_tag | sed -n 1p)
@@ -138,7 +141,17 @@ jobs:
             fi
             released=$(git tag --points-at "$sha" | stable_tag)
             [ -z "$released" ] || skip "$short is already released as $released"
-            ci_passed "$sha" || skip "CI has not passed on $short, the head of main"
+            ci=$(ci_run "$sha")
+            case $ci in
+              "success "*) ;;
+              # A newer commit on main cancels the run of the one before it.
+              " "* | "cancelled "*) skip "CI has not finished on $short, the head of main" ;;
+              *)
+                echo "blocked_by=${ci#* }" >> "$GITHUB_OUTPUT"
+                echo "sha=$sha" >> "$GITHUB_OUTPUT"
+                skip "CI did not pass on $short, the head of main"
+                ;;
+            esac
             # The run number keeps two nightlies of one day apart; a re-run of this run finds its tag.
             version=$(next_version "$sha")-nightly.$(date -u +%Y%m%d).$GITHUB_RUN_NUMBER
             tag=v$version
@@ -161,7 +174,8 @@ jobs:
                 fail "the CLI and the app have not changed since $latest_stable"
               fi
             fi
-            ci_passed "$sha" || fail "CI has not passed on $short"
+            ci=$(ci_run "$sha")
+            [ "${ci%% *}" = success ] || fail "CI has not passed on $short"
             version=${VERSION#v}
             version=${version:-$(next_version "$sha")}
             [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "$version is not a version such as 0.2.0"
@@ -724,3 +738,55 @@ jobs:
           gh release list --limit 100 --json tagName,createdAt \
             --jq '[.[] | select(.tagName | contains("-nightly."))] | sort_by(.createdAt) | reverse | .[14:][].tagName' |
             while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done
+
+  # A failed release, or a nightly held back because CI did not pass on main. A run with nothing to
+  # release posts nothing, and neither does a run cancelled by hand. A job that GitHub cancelled,
+  # such as at its time limit, counts as failed.
+  alert:
+    name: Alert on Discord
+    needs: [plan, build, desktop, desktop-linux, publish]
+    if: >-
+      ${{ !cancelled() && (needs.plan.outputs.blocked_by != ''
+      || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      # The scheduled checks find the same commit held back every 30 minutes, so the cache remembers
+      # the commit once its alert is posted. Lookup only: other jobs on main can write the cache, so
+      # nothing from it is unpacked next to the webhook.
+      - name: Look for an earlier alert
+        id: alerted
+        if: needs.plan.outputs.blocked_by != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: alerted
+          key: nightly-blocked-${{ needs.plan.outputs.sha }}
+          lookup-only: true
+
+      - name: Post the alert
+        if: steps.alerted.outputs.cache-hit != 'true'
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+          CHANNEL: ${{ inputs.channel || 'nightly' }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          BLOCKED_BY: ${{ needs.plan.outputs.blocked_by }}
+          NEEDS: ${{ toJSON(needs) }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::warning title=Discord not alerted::add the DISCORD_RELEASE_WEBHOOK secret, see RELEASING.md"
+            exit 0
+          fi
+          jq -n '
+            (env.NEEDS | fromjson | to_entries
+              | map(select(.value.result == "failure" or .value.result == "cancelled").key) | join(", ")) as $jobs
+            | (if env.CHANNEL == "stable" then "Stable" else "Nightly" end) as $release
+            | (if env.TAG == "" then "" else " " + env.TAG end) as $tag
+            | {content: (if env.BLOCKED_BY != "" then
+                "**Nightly release held back**\nCI did not pass on main\n<\(env.BLOCKED_BY)>"
+              else
+                "**\($release) release\($tag) failed**\nFailed: \($jobs)\n<\(env.RUN_URL)>"
+              end)}' |
+            curl -fsS --retry 3 --json @- "$WEBHOOK"
+          touch alerted
